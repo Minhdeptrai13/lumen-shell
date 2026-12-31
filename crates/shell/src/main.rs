@@ -48,7 +48,7 @@ fn main() {
     if matches!(first, "--render" | "--help" | "-h" | "/?" | "--version") {
         // GUI launches have no standard handles; attach only in that case. Reattaching
         // when stdout is redirected would replace the pipe used by shells and CI.
-        if unsafe { GetStdHandle(STD_OUTPUT_HANDLE) }.is_invalid() {
+        if unsafe { GetStdHandle(STD_OUTPUT_HANDLE) }.map_or(true, |handle| handle.is_invalid()) {
             let _ = unsafe { AttachConsole(ATTACH_PARENT_PROCESS) };
         }
     }
