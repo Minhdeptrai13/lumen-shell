@@ -219,7 +219,7 @@ mod tests {
         for no in [r"C:\WINDOWS\System32\audiodg.exe", "MsMpEng.exe", "System"] {
             assert!(!may(no, false), "{no}");
         }
-        for never in [r"C:\Windows\explorer.exe", r"C:\Windows\System32\ApplicationFrameHost.exe", r"C:\Old\LumenShell.exe"] {
+        for never in [r"C:\Windows\explorer.exe", r"C:\Windows\System32\ApplicationFrameHost.exe", r"C:\Old\lumen.exe"] {
             assert!(!may(never, true), "{never}");
         }
     }
