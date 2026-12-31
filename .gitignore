@@ -1,0 +1,12 @@
+# Reference repositories are research material only; never commit them.
+/refs/
+
+# Rust build output
+/target/
+
+# IDE and local environment
+.idea/
+.vscode/
+*.user
+*.suo
+*.log

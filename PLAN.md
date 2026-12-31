@@ -1,0 +1,49 @@
+# Kế hoạch Lumen Shell
+
+## Giai đoạn 0 — Nghiên cứu và dựng CI
+
+- [x] Ghi lại license, commit/release và đánh giá kiến trúc năm nguồn.
+- [x] Thêm `.gitignore`, loại `refs/` khỏi Git.
+- [ ] Tạo repo GitHub public `lumen-shell`.
+- [ ] Dựng GitHub Actions trên `windows-latest`, thử build các nguồn tham khảo an toàn từ source (không chạy executable/script của họ).
+- [ ] Ghi kết quả build/thất bại và chỉnh RESEARCH/PLAN.
+
+## Giai đoạn 1 — Nền shell
+
+- Dựng từ Smooth, giữ bản quyền GPL-3.0 và tạo binary `lumen.exe`.
+- Một tiến trình Rust native; không Electron, Tauri hoặc .NET nhúng.
+- Hỗ trợ `--try` cạnh taskbar Windows và `--restore`; nghiên cứu cơ chế tự khôi phục taskbar khi crash.
+- CI bắt buộc `cargo clippy`, `cargo test`, `cargo build --release`, upload `lumen.exe`.
+
+## Giai đoạn 2 — Dynamic Island
+
+- Bổ sung media/lyrics, thông báo, timer/Pomodoro, khay file và clipboard.
+- Tránh redraw vô ích; tạo cách đo idle CPU/RAM và chỉ hoàn thiện `PERF.md` bằng số liệu người dùng gửi.
+
+## Giai đoạn 3 — Trợ lý AI
+
+- Bắt đầu bằng chat chữ trong island; voice sau.
+- API key hoặc model local chỉ được nạp khi dùng; lưu key qua Windows Credential Manager.
+- Xác nhận trước thao tác có tác động; phím dừng khẩn cấp, action log, không nhập mật khẩu/điều khiển cửa sổ admin.
+- Nội dung màn hình/web là dữ liệu, không phải lệnh người dùng; báo rõ trước khi gửi screenshot ra ngoài.
+
+## Giai đoạn 4 — Ưu tiên app đang dùng (tắt mặc định)
+
+- Chỉ áp dụng EcoQoS/priority cho tiến trình nền cùng user; bỏ qua game anti-cheat, app phát âm thanh/gọi video và tiến trình hệ thống.
+- Không inject DLL/ép giải phóng RAM; hoàn tác khi tắt/thoát/crash.
+- Đo trước/sau; bỏ tính năng nếu không có lợi ích rõ.
+
+## Giai đoạn 5 — MSI
+
+- Dùng WiX trên CI để tạo `LumenShell.msi`; lựa chọn per-user không admin hoặc per-machine có UAC.
+- Upgrade giữ config; uninstall phục hồi taskbar/tắt startup.
+- Đính kèm GPL-3.0 và THIRD_PARTY_NOTICES; CI upload MSI.
+
+## Giai đoạn 6 — Kiểm thử
+
+- Viết `TESTING.md` cho hai chế độ cài, multi-monitor/DPI, sleep-resume, Explorer restart và chạy lâu.
+- Mỗi lỗi người dùng báo cần bước tái hiện và kiểm chứng sửa lỗi.
+
+## Quy trình mỗi giai đoạn
+
+Hoàn tất tài liệu/test của giai đoạn, commit và push; theo dõi Actions bằng `gh run watch`, khi lỗi dùng `gh run view --log-failed`, sửa đến xanh, đưa lệnh `gh run download`, báo cáo ngắn, rồi dừng chờ người dùng gõ **“tiếp tục”**.

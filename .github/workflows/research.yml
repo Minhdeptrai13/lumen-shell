@@ -1,0 +1,125 @@
+name: Reference research builds
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smooth:
+    name: Smooth (Rust)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: fursonek/smooth
+          path: refs/smooth
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+        working-directory: refs/smooth
+      - name: Tests
+        run: cargo test --workspace --locked
+        working-directory: refs/smooth
+      - name: Release build
+        run: cargo build --release --locked -p smooth-shell
+        working-directory: refs/smooth
+
+  smooth-island:
+    name: Smooth Island (Rust)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: networkchannel/smooth-island
+          path: refs/smooth-island
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+        working-directory: refs/smooth-island
+      - name: Tests
+        run: cargo test --workspace --locked
+        working-directory: refs/smooth-island
+      - name: Release build
+        run: cargo build --release --locked -p smooth-shell
+        working-directory: refs/smooth-island
+
+  atoll:
+    name: Atoll (reference only; .NET)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Fuwni/dynamic-island-windows
+          path: refs/atoll
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Tests
+        run: dotnet test tests/DynamicIsland.Tests -c Release
+        working-directory: refs/atoll
+      - name: Release build
+        run: dotnet build DynamicIsland.csproj -c Release
+        working-directory: refs/atoll
+
+  quiera:
+    name: Quiera (reference only; Tauri)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: quierapro/quiera-island
+          path: refs/quiera-island
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: refs/quiera-island/pnpm-lock.yaml
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - name: Install frontend dependencies without lifecycle scripts
+        run: pnpm install --frozen-lockfile --ignore-scripts
+        working-directory: refs/quiera-island
+      - name: Frontend build
+        run: pnpm build
+        working-directory: refs/quiera-island
+      - name: Rust lint and tests
+        run: cargo clippy --locked --all-targets -- -D warnings
+        working-directory: refs/quiera-island/src-tauri
+      - run: cargo test --locked
+        working-directory: refs/quiera-island/src-tauri
+      - name: Rust release build
+        run: cargo build --release --locked
+        working-directory: refs/quiera-island/src-tauri
+
+  opensky:
+    name: OpenSky (MIT; Electron excluded from product)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: saadkamal/opensky
+          path: refs/opensky
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: refs/opensky/package-lock.json
+      - name: Install dependencies without lifecycle scripts
+        run: npm ci --ignore-scripts
+        working-directory: refs/opensky
+      - name: Source checks and tests
+        run: npm run check
+        working-directory: refs/opensky
