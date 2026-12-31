@@ -13,8 +13,8 @@
 - [x] Dựng nền Rust native từ Smooth, giữ LICENSE GPL-3.0 gốc.
 - [x] Đổi tên sản phẩm và binary thành Lumen Shell / `lumen.exe`; config sang `%LOCALAPPDATA%\LumenShell`.
 - [x] Giữ `--try`, `--restore` và guard khôi phục taskbar; đặt thay taskbar mặc định tắt.
-- [ ] Chạy CI bắt buộc `cargo clippy`, `cargo test`, `cargo build --release`, kiểm tra CLI và upload `lumen.exe`.
-- [ ] Báo giới hạn: chưa chạy thử giao diện/taskbar trên desktop thực; chưa phát hành MSI.
+- [x] CI `52993738579` xanh: `cargo fmt`, `cargo clippy`, `cargo test`, release build, CLI `--version`/`--help`; artifact `lumen-shell-windows-x64` đã upload.
+- [x] Ghi rõ giới hạn: chưa chạy thử giao diện/taskbar trên desktop thực; chưa phát hành MSI.
 
 ## Giai đoạn 2 — Dynamic Island
 
