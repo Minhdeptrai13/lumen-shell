@@ -26,9 +26,7 @@ mod win;
 
 use smooth_platform::{taskbar, util};
 use std::time::{Duration, Instant};
-use windows::Win32::System::Console::{
-    AttachConsole, GetStdHandle, ATTACH_PARENT_PROCESS, STD_OUTPUT_HANDLE,
-};
+use windows::Win32::System::Console::{AttachConsole, GetStdHandle, ATTACH_PARENT_PROCESS, STD_OUTPUT_HANDLE};
 use windows::Win32::UI::HiDpi::*;
 
 const HELP: &str = "lumen [option]
