@@ -26,7 +26,7 @@ mod win;
 
 use smooth_platform::{taskbar, util};
 use std::time::{Duration, Instant};
-use windows::Win32::System::Console::{AttachConsole, ATTACH_PARENT_PROCESS};
+use windows::Win32::System::Console::{AttachConsole, GetStdHandle, STD_OUTPUT_HANDLE, ATTACH_PARENT_PROCESS};
 use windows::Win32::UI::HiDpi::*;
 
 const HELP: &str = "lumen [option]
@@ -46,8 +46,11 @@ fn main() {
     let arg = |i: usize| args.get(i).map_or("", |s| s.as_str());
     let first = arg(0);
     if matches!(first, "--render" | "--help" | "-h" | "/?" | "--version") {
-        // A program without a console can still write to the one it was started from.
-        let _ = unsafe { AttachConsole(ATTACH_PARENT_PROCESS) };
+        // GUI launches have no standard handles; attach only in that case. Reattaching
+        // when stdout is redirected would replace the pipe used by shells and CI.
+        if unsafe { GetStdHandle(STD_OUTPUT_HANDLE) }.is_invalid() {
+            let _ = unsafe { AttachConsole(ATTACH_PARENT_PROCESS) };
+        }
     }
     let end = |r: windows::core::Result<()>| {
         if let Err(e) = r {
