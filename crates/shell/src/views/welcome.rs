@@ -91,11 +91,7 @@ pub fn mark(ui: &Ui, r: Rect) {
     let c = ui.c;
     let (s, gap, inset) = (r.w * 0.37, r.w * 0.14, r.w * 0.06);
     for (i, col) in [c.accent, c.accent.mix(c.text, 0.48), c.accent.mix(c.text, 0.22), c.accent].into_iter().enumerate() {
-        ui.p.fill(
-            rect(r.x + inset + (i % 2) as f32 * (s + gap), r.y + inset + (i / 2) as f32 * (s + gap), s, s),
-            s * 0.24,
-            col,
-        );
+        ui.p.fill(rect(r.x + inset + (i % 2) as f32 * (s + gap), r.y + inset + (i / 2) as f32 * (s + gap), s, s), s * 0.24, col);
     }
     let light = r.center(r.w * 0.12, r.h * 0.12);
     ui.p.fill(light, light.w * 0.5, c.text);
