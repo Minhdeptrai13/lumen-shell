@@ -25,4 +25,6 @@
 - Mã nền đã có Home panel cho media, notification, timer/Pomodoro và stash clipboard; lyrics được bật riêng vì gửi title/artist tới lrclib.net.
 - Đã thêm test cho mặc định các widget chính và preset focus 25 phút / timer 5–15 phút.
 - Đã thêm `PERF.md` với quy trình đo idle, cách ghi CPU/RAM, safeguards scheduling hiện có và bảng trống; chưa có số desktop thực tế nên không công bố số liệu.
+- Theo phản hồi người dùng: `--try` giữ taskbar theo thiết kế; họ chọn bật taskbar replacement thủ công trong Settings, không bật mặc định.
+- Đang thay nhận diện Smooth bằng icon bốn ô cửa sổ + tia sáng (source SVG và Windows ICO). Không sửa góc File Explorer vì Windows quản lý cửa sổ đó; không inject/hook vào Explorer.
 - Chưa xác minh tương tác UI trên desktop; cần CI xanh trước khi đánh dấu giai đoạn hoàn tất.

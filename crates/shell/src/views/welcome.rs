@@ -86,11 +86,17 @@ fn head(ui: &mut Ui, a: &mut Rect, title: &str, sub: &str) {
     ui.text(sub, a.cut_top(24.0), 13.5, 400, ui.c.dim);
     a.cut_top(18.0);
 }
-/// The mark of the app: four drops around a point.
+/// Four panes with a light at their centre: the mark of Lumen Shell.
 pub fn mark(ui: &Ui, r: Rect) {
     let c = ui.c;
-    let (s, gap) = (r.w * 0.46, r.w * 0.08);
-    for (i, col) in [c.accent, c.accent.mix(c.text, 0.55), c.accent.mix(c.text, 0.55), c.accent].into_iter().enumerate() {
-        ui.p.fill(rect(r.x + (i % 2) as f32 * (s + gap), r.y + (i / 2) as f32 * (s + gap), s, s), s * 0.38, col);
+    let (s, gap, inset) = (r.w * 0.37, r.w * 0.14, r.w * 0.06);
+    for (i, col) in [c.accent, c.accent.mix(c.text, 0.48), c.accent.mix(c.text, 0.22), c.accent].into_iter().enumerate() {
+        ui.p.fill(
+            rect(r.x + inset + (i % 2) as f32 * (s + gap), r.y + inset + (i / 2) as f32 * (s + gap), s, s),
+            s * 0.24,
+            col,
+        );
     }
+    let light = r.center(r.w * 0.12, r.h * 0.12);
+    ui.p.fill(light, light.w * 0.5, c.text);
 }
