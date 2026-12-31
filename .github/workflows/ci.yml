@@ -31,12 +31,20 @@ jobs:
       - name: Check command-line identity
         shell: pwsh
         run: |
-          $version = & target\release\lumen.exe --version
-          if ($LASTEXITCODE -ne 0 -or $version -notmatch '^Lumen Shell \d+\.\d+\.\d+$') {
+          cmd.exe /d /c 'target\release\lumen.exe --version > version.txt 2>&1'
+          if ($LASTEXITCODE -ne 0) {
+            throw "lumen.exe --version failed with exit code $LASTEXITCODE."
+          }
+          $version = Get-Content version.txt -Raw
+          if ($version -notmatch '^Lumen Shell \d+\.\d+\.\d+\r?\n?$') {
             throw "Unexpected --version output: $version"
           }
-          $help = & target\release\lumen.exe --help
-          if ($LASTEXITCODE -ne 0 -or $help -notmatch '--try' -or $help -notmatch '--restore') {
+          cmd.exe /d /c 'target\release\lumen.exe --help > help.txt 2>&1'
+          if ($LASTEXITCODE -ne 0) {
+            throw "lumen.exe --help failed with exit code $LASTEXITCODE."
+          }
+          $help = Get-Content help.txt -Raw
+          if ($help -notmatch '--try' -or $help -notmatch '--restore') {
             throw "The help output is missing --try or --restore."
           }
       - uses: actions/upload-artifact@v4
