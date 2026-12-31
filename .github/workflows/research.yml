@@ -78,14 +78,14 @@ jobs:
         with:
           repository: quierapro/quiera-island
           path: refs/quiera-island
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: pnpm
           cache-dependency-path: refs/quiera-island/pnpm-lock.yaml
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 10
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
