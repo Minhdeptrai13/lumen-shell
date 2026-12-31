@@ -1,0 +1,46 @@
+name: Lumen Shell CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - name: Formatting
+        run: cargo fmt --all --check
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Tests
+        run: cargo test --workspace --locked
+      - name: Release build
+        run: cargo build --release --locked -p smooth-shell
+      - name: Check command-line identity
+        shell: pwsh
+        run: |
+          $version = & target\release\lumen.exe --version
+          if ($LASTEXITCODE -ne 0 -or $version -notmatch '^Lumen Shell \d+\.\d+\.\d+$') {
+            throw "Unexpected --version output: $version"
+          }
+          $help = & target\release\lumen.exe --help
+          if ($LASTEXITCODE -ne 0 -or $help -notmatch '--try' -or $help -notmatch '--restore') {
+            throw "The help output is missing --try or --restore."
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lumen-shell-windows-x64
+          path: target/release/lumen.exe
+          if-no-files-found: error

@@ -1,6 +1,6 @@
 # Tiến độ
 
-## Giai đoạn hiện tại: 0 — Nghiên cứu và dựng CI (hoàn tất)
+## Giai đoạn hiện tại: 1 — Nền shell (đang thực hiện)
 
 - Đã xác nhận `git` 2.53.0 và clone 5 repo tham khảo vào `refs/` (đã bị `.gitignore` loại khỏi Git).
 - Đã xem LICENSE, commit/release mới nhất và README/manifest của từng nguồn; ghi kết quả trong `RESEARCH.md`.
@@ -11,6 +11,10 @@
 - Lần chạy đầu `52981386721` thất bại do thứ tự cài pnpm/setup-node; đã sửa, push commit `363e2d9`, run kế tiếp xanh.
 - Chưa có app Lumen Shell; chưa có artifact để tải. Không cài hoặc chạy toolchain trên máy người dùng.
 
-## Bước tiếp theo
+## Giai đoạn 1
 
-Giai đoạn tiếp theo là Giai đoạn 1; chỉ bắt đầu khi người dùng gõ **“tiếp tục”**.
+- Đã đưa mã nền Smooth vào workspace (không đưa `.git` hoặc `refs/`); giữ file LICENSE GPL-3.0 và ghi nhận tác giả.
+- Đã đổi tên runtime/display/binary, dùng thư mục `%LOCALAPPDATA%\LumenShell`, đổi URL updater sang repo Lumen Shell.
+- Giữ hỗ trợ `--try`, `--restore` và helper guard của Smooth; mặc định không thay taskbar, có test cho default này.
+- Đã thêm `.github/workflows/ci.yml` chạy fmt/clippy/test/release build/CLI smoke check và upload `lumen.exe`.
+- Chưa chạy CI cho app, chưa commit/push giai đoạn 1, chưa chạy app trên desktop. Icon `.ico` hiện vẫn là asset Smooth gốc.

@@ -4,16 +4,17 @@
 
 - [x] Ghi lại license, commit/release và đánh giá kiến trúc năm nguồn.
 - [x] Thêm `.gitignore`, loại `refs/` khỏi Git.
-- [ ] Tạo repo GitHub public `lumen-shell`.
-- [ ] Dựng GitHub Actions trên `windows-latest`, thử build các nguồn tham khảo an toàn từ source (không chạy executable/script của họ).
-- [ ] Ghi kết quả build/thất bại và chỉnh RESEARCH/PLAN.
+- [x] Tạo repo GitHub public `lumen-shell`.
+- [x] Dựng GitHub Actions trên `windows-latest`, thử build/test các nguồn phù hợp từ source (không chạy app hay script cài đặt).
+- [x] Ghi kết quả, rủi ro và giới hạn kiểm chứng trong `RESEARCH.md`.
 
 ## Giai đoạn 1 — Nền shell
 
-- Dựng từ Smooth, giữ bản quyền GPL-3.0 và tạo binary `lumen.exe`.
-- Một tiến trình Rust native; không Electron, Tauri hoặc .NET nhúng.
-- Hỗ trợ `--try` cạnh taskbar Windows và `--restore`; nghiên cứu cơ chế tự khôi phục taskbar khi crash.
-- CI bắt buộc `cargo clippy`, `cargo test`, `cargo build --release`, upload `lumen.exe`.
+- [x] Dựng nền Rust native từ Smooth, giữ LICENSE GPL-3.0 gốc.
+- [x] Đổi tên sản phẩm và binary thành Lumen Shell / `lumen.exe`; config sang `%LOCALAPPDATA%\LumenShell`.
+- [x] Giữ `--try`, `--restore` và guard khôi phục taskbar; đặt thay taskbar mặc định tắt.
+- [ ] Chạy CI bắt buộc `cargo clippy`, `cargo test`, `cargo build --release`, kiểm tra CLI và upload `lumen.exe`.
+- [ ] Báo giới hạn: chưa chạy thử giao diện/taskbar trên desktop thực; chưa phát hành MSI.
 
 ## Giai đoạn 2 — Dynamic Island
 
