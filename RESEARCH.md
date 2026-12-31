@@ -21,7 +21,12 @@ Ngày và release lấy từ GitHub API (`pushed_at`/release mới nhất) ngày
 - Quiera có ghi chú “early development” và breaking changes có thể xảy ra; kiến trúc Tauri không khớp yêu cầu.
 - OpenSky có issue mở #1185 (tích hợp LongMemory, không phải crash/rò bộ nhớ) và #1163 (chế độ quan sát Windows). Đây không phải bằng chứng về lỗi độ ổn định.
 - Kết quả issues dựa trên tối đa 100 issue/trang và tìm từ khóa; không chứng minh không có lỗi khác. Chưa chạy ứng dụng, và không tải/chạy binary hay script cài đặt từ repo tham khảo.
-- **Build thử trên GitHub Actions chưa chạy.** `gh` không được tìm thấy trong PATH của máy này, vì vậy chưa thể tạo repo hoặc workflow. Không có kết quả build nào được giả định.
+- GitHub Actions run `52982424058` trên `windows-latest` đã hoàn tất xanh ngày 2026-12-31:
+  - Smooth: `cargo clippy --workspace --all-targets --locked`, `cargo test --workspace --locked`, `cargo build --release --locked -p smooth-shell` — đều xanh.
+  - smooth-island: cùng ba bước Rust — đều xanh.
+  - Atoll: `dotnet test` và `dotnet build -c Release` — đều xanh.
+  - Quiera: cài pnpm dependencies với lifecycle scripts tắt, frontend build, Rust clippy/test/release build — đều xanh. Đạt kiểm tra kỹ thuật nhưng loại khỏi nền sản phẩm do Tauri.
+  - OpenSky: `npm ci --ignore-scripts` và `npm run check` (gồm source checks/tests) — xanh. **Không chạy packaging/build app** vì project dùng Electron và lệnh đóng gói upstream chạy script tải thêm server/binary; không phù hợp yêu cầu Rust-only và giới hạn không chạy script cài đặt bên ngoài.
 
 ## Kiến trúc và phần có thể tái dùng
 
@@ -33,4 +38,4 @@ Ngày và release lấy từ GitHub API (`pushed_at`/release mới nhất) ngày
 
 ## Phạm vi kiểm chứng còn thiếu
 
-Không có toolchain Rust/.NET/WiX cục bộ và chưa có GitHub Actions cho dự án. Cần đưa `gh` đã đăng nhập vào PATH (không cài thêm theo yêu cầu), sau đó mới tạo repo public, thêm workflow kiểm tra nguồn tham khảo và chạy build trên `windows-latest`.
+Không tuyên bố cả năm ứng dụng đều đã được đóng gói: OpenSky chỉ qua source checks/tests, chưa build thành desktop app. Các build/test trên đây chạy trên GitHub Actions; không cài toolchain cục bộ hoặc chạy ứng dụng tham khảo trên máy người dùng.
