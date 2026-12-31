@@ -18,8 +18,10 @@
 
 ## Giai đoạn 2 — Dynamic Island
 
-- Bổ sung media/lyrics, thông báo, timer/Pomodoro, khay file và clipboard.
-- Tránh redraw vô ích; tạo cách đo idle CPU/RAM và chỉ hoàn thiện `PERF.md` bằng số liệu người dùng gửi.
+- [x] Nối Home panel với media/lyrics, thông báo, timer/Pomodoro và stash clipboard (đã có trong mã nền; lyrics bật riêng).
+- [x] Bổ sung test xác nhận các widget Home chính bật mặc định và preset focus/timer.
+- [x] Ghi cơ chế scheduling demand-driven và quy trình đo idle CPU/RAM vào `PERF.md`; chưa ghi số đo giả.
+- [ ] Chỉ điền số liệu benchmark thực tế sau khi người dùng gửi kết quả Windows desktop.
 
 ## Giai đoạn 3 — Trợ lý AI
 

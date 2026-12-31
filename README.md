@@ -19,6 +19,8 @@ Taskbar replacement mặc định tắt. Không có thay đổi registry hoặc 
 
 Cấu hình và dữ liệu người dùng nằm tại `%LOCALAPPDATA%\LumenShell`. Tiến trình guard của Smooth được giữ để khôi phục taskbar sau crash; chính sách phục hồi crash chưa được kiểm thử thủ công trên desktop thật.
 
+Home panel có media/lyrics (lyrics bật riêng trong cài đặt), notification, timer/Pomodoro và stash clipboard. Mức dùng tài nguyên chưa được đo trên desktop; cách đo và bảng kết quả được ghi trong [`PERF.md`](PERF.md).
+
 ## CI và tải artifact
 
 Workflow kiểm tra formatting, `cargo clippy`, `cargo test`, release build và CLI `--version`/`--help`, rồi upload `lumen.exe`:

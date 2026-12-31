@@ -1497,6 +1497,13 @@ mod tests {
         assert!(!Config::default().general.replace_taskbar);
     }
     #[test]
+    fn home_productivity_widgets_are_available_by_default() {
+        let home = Config::default().home;
+        assert!(home.media && home.timer && home.stash && home.notifications);
+        assert_eq!(home.focus_minutes, 25);
+        assert_eq!(home.timers, [5, 15]);
+    }
+    #[test]
     fn a_reset_touches_only_what_it_names() {
         let mut c = Config::default();
         c.bar.pins = Some(vec!["a".into()]);

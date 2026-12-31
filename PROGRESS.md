@@ -1,6 +1,6 @@
 # Tiến độ
 
-## Giai đoạn hiện tại: 1 — Nền shell (hoàn tất)
+## Giai đoạn hiện tại: 2 — Dynamic Island (đang thực hiện)
 
 - Đã xác nhận `git` 2.53.0 và clone 5 repo tham khảo vào `refs/` (đã bị `.gitignore` loại khỏi Git).
 - Đã xem LICENSE, commit/release mới nhất và README/manifest của từng nguồn; ghi kết quả trong `RESEARCH.md`.
@@ -20,6 +20,9 @@
 - Đã commit/push lên `main` (commit hiện tại xem `git log`); không chạy app desktop thực tế. Icon gốc Smooth vẫn được giữ trong source nhưng không nhúng vào binary.
 - Giai đoạn 1 không tạo MSI và không xác nhận tương tác taskbar/crash recovery trên máy Windows desktop; đây là giới hạn đã nêu, không phải kiểm thử đã pass.
 
-## Bước tiếp theo
+## Giai đoạn 2
 
-Giai đoạn tiếp theo là Giai đoạn 2; chỉ bắt đầu khi người dùng gõ **“tiếp tục”**.
+- Mã nền đã có Home panel cho media, notification, timer/Pomodoro và stash clipboard; lyrics được bật riêng vì gửi title/artist tới lrclib.net.
+- Đã thêm test cho mặc định các widget chính và preset focus 25 phút / timer 5–15 phút.
+- Đã thêm `PERF.md` với quy trình đo idle, cách ghi CPU/RAM, safeguards scheduling hiện có và bảng trống; chưa có số desktop thực tế nên không công bố số liệu.
+- Chưa xác minh tương tác UI trên desktop; cần CI xanh trước khi đánh dấu giai đoạn hoàn tất.
