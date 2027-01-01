@@ -8,8 +8,52 @@ use serde::{Deserialize, Serialize};
 pub enum Provider {
     #[default]
     Off,
+    KiloGateway,
+    OpenCode,
+    Gemini,
     OpenAi,
     Anthropic,
+    OpenRouter,
+    Groq,
+    Mistral,
+    Xai,
+    Ollama,
+}
+
+impl Provider {
+    pub const ALL: &'static [Provider] = &[
+        Provider::Off,
+        Provider::KiloGateway,
+        Provider::OpenCode,
+        Provider::Gemini,
+        Provider::OpenAi,
+        Provider::Anthropic,
+        Provider::OpenRouter,
+        Provider::Groq,
+        Provider::Mistral,
+        Provider::Xai,
+        Provider::Ollama,
+    ];
+
+    pub fn needs_key(self) -> bool {
+        !matches!(self, Provider::Off | Provider::Ollama)
+    }
+
+    pub fn default_endpoint(self) -> &'static str {
+        match self {
+            Provider::Off => "",
+            Provider::KiloGateway => "https://api.kilo.ai/v1",
+            Provider::OpenCode => "http://localhost:4096/v1",
+            Provider::Gemini => "https://generativelanguage.googleapis.com/v1beta/openai",
+            Provider::OpenAi => "https://api.openai.com/v1",
+            Provider::Anthropic => "https://api.anthropic.com/v1",
+            Provider::OpenRouter => "https://openrouter.ai/api/v1",
+            Provider::Groq => "https://api.groq.com/openai/v1",
+            Provider::Mistral => "https://api.mistral.ai/v1",
+            Provider::Xai => "https://api.x.ai/v1",
+            Provider::Ollama => "http://localhost:11434/v1",
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -79,6 +123,16 @@ pub fn parse_response(provider: Provider, body: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn providers_and_local_defaults() {
+        assert_eq!(Provider::ALL.len(), 11);
+        assert!(Provider::Off.needs_key() == false);
+        assert!(Provider::Ollama.needs_key() == false);
+        assert!(Provider::KiloGateway.needs_key());
+        assert!(Provider::OpenAi.default_endpoint().starts_with("https://"));
+        assert!(Provider::Ollama.default_endpoint().starts_with("http://localhost"));
+    }
 
     #[test]
     fn off_never_answers() {
