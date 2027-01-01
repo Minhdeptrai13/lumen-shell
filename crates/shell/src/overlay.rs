@@ -107,10 +107,10 @@ pub fn place_of(st: &State, sh: &Shared, ctx: Ctx, p: &Panel, apps: Option<Rect>
         What::StartFolder(_) => p.from.center(s.0, s.1),
         What::Note => p.from,
         What::Menu(_) => layout::at(st, ctx, p.from.x, p.from.y, s),
-        What::Tip(_) if st.cfg.pill.detached && p.from.y < ctx.h / 2.0 => layout::below(p.from, s, 8.0, ctx),
+        What::Tip(_) if st.cfg.pill.detached && st.cfg.pill.place == smooth_core::config::PillPlace::Top && p.from.y < ctx.h / 2.0 => layout::below(p.from, s, 8.0, ctx),
         // Magnified apps reach above the bar.
         What::Tip(_) => layout::above(st, ctx, p.from, s, if apps.is_some_and(|a| a.contains(p.from.cx(), p.from.cy())) { 19.0 } else { 9.0 }),
-        _ if st.cfg.pill.detached && panel_owner(&p.what) == Some(Island::Pill) => layout::below(p.from, s, 10.0, ctx),
+        _ if st.cfg.pill.detached && st.cfg.pill.place == smooth_core::config::PillPlace::Top && panel_owner(&p.what) == Some(Island::Pill) => layout::below(p.from, s, 10.0, ctx),
         w if floats(st, w) => layout::popover(st, ctx, p.from, s),
         _ => layout::above(st, ctx, p.from, s, 10.0),
     }
@@ -540,7 +540,10 @@ impl Overlay {
         if self.side != Side::Gone {
             for (i, s) in &self.bar {
                 // A panel, a message that reaches out of the strip and what hangs on the pointer have glass of their own.
-                let flat = matches!(s.what, What::Island(_)) && !(st.cfg.pill.detached && *i == Island::Pill) && self.edge.turn((s.rect.w, s.rect.h)).1 <= views::bar::PILL_H && held != Some(*i);
+                let flat = matches!(s.what, What::Island(_))
+                    && !(st.cfg.pill.detached && st.cfg.pill.place == smooth_core::config::PillPlace::Top && *i == Island::Pill)
+                    && self.edge.turn((s.rect.w, s.rect.h)).1 <= views::bar::PILL_H
+                    && held != Some(*i);
                 s.glass.bare(whole && flat, time)?;
             }
         }
@@ -613,7 +616,7 @@ impl Overlay {
             let (x, y) = edge.inward(-layout::sink(st));
             for (i, r) in places.iter_mut().filter(|p| edge.upright() || p.1.h <= views::bar::PILL_H) {
                 // The detached island sits flush with the top edge, not in the bar's strip.
-                if st.cfg.pill.detached && *i == Island::Pill {
+                if st.cfg.pill.detached && st.cfg.pill.place == smooth_core::config::PillPlace::Top && *i == Island::Pill {
                     continue;
                 }
                 *r = r.offset(x, y);
@@ -1055,7 +1058,7 @@ impl Overlay {
     fn to_the_edge(&self, st: &State, i: Island, r: Rect) -> Rect {
         let (screen, margin) = ((self.ctx.w, self.ctx.h), st.cfg.bar.distance + 1.0);
         // A detached island is already at its edge, and is not stretched down over the taskbar.
-        if st.cfg.pill.detached && i == Island::Pill {
+        if st.cfg.pill.detached && st.cfg.pill.place == smooth_core::config::PillPlace::Top && i == Island::Pill {
             return r;
         }
         let (s, whole) = (self.seat(r), self.edge.turn(screen).0);
@@ -1431,7 +1434,7 @@ impl Overlay {
         let furthest = self.bar.iter().map(|b| self.seat(b.1.rect).far()).fold(self.depth, f32::max);
         let full = if self.edge.upright() { self.m.w } else { self.m.h };
         // A notch at the top and a taskbar at the bottom need one surface that reaches both.
-        let rest = (!open && !st.cfg.pill.detached).then(|| ((furthest + REACH) * self.scale).ceil() as i32);
+        let rest = (!open && !st.cfg.pill.detached && st.cfg.pill.place == smooth_core::config::PillPlace::Top).then(|| ((furthest + REACH) * self.scale).ceil() as i32);
         let left = self.bar.iter().map(|b| b.1.glass.left(now)).max().unwrap_or_default();
         let h = |still| smooth_core::layout::show_height(self.reach, rest, full, still);
         let (to, then) = (h(left.is_zero()), h(true));

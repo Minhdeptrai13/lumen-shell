@@ -1302,7 +1302,7 @@ impl App {
                 if now != 0 && std::mem::replace(&mut self.explorer, now) != now {
                     smooth_platform::indicator::wake();
                     // A new taskbar knows nothing about the old one, nor about our strips.
-                    if !self.run.trial {
+                    if !self.run.trial && self.st.cfg.general.replace_taskbar {
                         taskbar::cover_again();
                     }
                     for s in &mut self.screens {
@@ -2573,7 +2573,10 @@ impl App {
                 revealed: self.revealed == Some(id),
                 used: called || panel == Some(false) && !shot || panel.is_none() && menu,
                 middle: panel == Some(true) || cargo || s.card(&self.st).is_some() || self.shown.picker.as_ref().is_some_and(|p| p.monitor == id),
-                news: (self.st.cfg.pill.detached && !self.st.pill_away(id) && !matches!(self.panel(), Some(What::Settings(_) | What::Welcome(_) | What::Switcher)))
+                news: (self.st.cfg.pill.detached
+                    && self.st.cfg.pill.place == smooth_core::config::PillPlace::Top
+                    && !self.st.pill_away(id)
+                    && !matches!(self.panel(), Some(What::Settings(_) | What::Welcome(_) | What::Switcher)))
                     || pointed
                     || shot
                     || self.news(id, full),

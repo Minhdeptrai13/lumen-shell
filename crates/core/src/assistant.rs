@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 pub enum Provider {
     #[default]
     Off,
+    LumidediveFree,
     KiloGateway,
     OpenCode,
     Gemini,
@@ -23,6 +24,7 @@ pub enum Provider {
 impl Provider {
     pub const ALL: &'static [Provider] = &[
         Provider::Off,
+        Provider::LumidediveFree,
         Provider::KiloGateway,
         Provider::OpenCode,
         Provider::Gemini,
@@ -36,12 +38,13 @@ impl Provider {
     ];
 
     pub fn needs_key(self) -> bool {
-        !matches!(self, Provider::Off | Provider::Ollama)
+        !matches!(self, Provider::Off | Provider::LumidediveFree | Provider::Ollama)
     }
 
     pub fn default_endpoint(self) -> &'static str {
         match self {
             Provider::Off => "",
+            Provider::LumidediveFree => "https://api.kilo.ai/v1",
             Provider::KiloGateway => "https://api.kilo.ai/v1",
             Provider::OpenCode => "http://localhost:4096/v1",
             Provider::Gemini => "https://generativelanguage.googleapis.com/v1beta/openai",
@@ -107,9 +110,16 @@ pub fn anthropic_body(model: &str, message: &str) -> Result<String, serde_json::
 pub fn parse_response(provider: Provider, body: &str) -> Option<String> {
     match provider {
         Provider::Off => None,
-        Provider::OpenAi | Provider::KiloGateway | Provider::OpenCode | Provider::Gemini | Provider::OpenRouter | Provider::Groq | Provider::Mistral | Provider::Xai | Provider::Ollama => {
-            serde_json::from_str::<OpenAiResponse>(body).ok()?.choices.first().map(|c| c.message.content.clone())
-        }
+        Provider::OpenAi
+        | Provider::LumidediveFree
+        | Provider::KiloGateway
+        | Provider::OpenCode
+        | Provider::Gemini
+        | Provider::OpenRouter
+        | Provider::Groq
+        | Provider::Mistral
+        | Provider::Xai
+        | Provider::Ollama => serde_json::from_str::<OpenAiResponse>(body).ok()?.choices.first().map(|c| c.message.content.clone()),
         Provider::Anthropic => serde_json::from_str::<AnthropicResponse>(body).ok().map(|r| {
             r.content
                 .into_iter()
@@ -128,8 +138,9 @@ mod tests {
 
     #[test]
     fn providers_and_local_defaults() {
-        assert_eq!(Provider::ALL.len(), 11);
+        assert_eq!(Provider::ALL.len(), 12);
         assert!(!Provider::Off.needs_key());
+        assert!(!Provider::LumidediveFree.needs_key());
         assert!(!Provider::Ollama.needs_key());
         assert!(Provider::KiloGateway.needs_key());
         assert!(Provider::OpenAi.default_endpoint().starts_with("https://"));

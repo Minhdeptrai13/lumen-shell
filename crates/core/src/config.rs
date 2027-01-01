@@ -1069,7 +1069,7 @@ pub struct AssistantCfg {
 
 impl Default for AssistantCfg {
     fn default() -> Self {
-        Self { provider: crate::assistant::Provider::Off, model: String::new(), endpoint: String::new(), voice: false }
+        Self { provider: crate::assistant::Provider::LumidediveFree, model: "x-ai/grok-4.1-fast:free".into(), endpoint: "https://api.kilo.ai/v1".into(), voice: false }
     }
 }
 
@@ -1534,9 +1534,9 @@ mod tests {
         assert!(!Config::default().general.replace_taskbar);
     }
     #[test]
-    fn assistant_is_off_and_has_no_secret_in_config() {
+    fn assistant_free_defaults_and_has_no_secret_in_config() {
         let c = Config::default();
-        assert_eq!(c.assistant.provider, crate::assistant::Provider::Off);
+        assert_eq!(c.assistant.provider, crate::assistant::Provider::LumidediveFree);
         assert!(!c.assistant.voice);
         let text = c.text().unwrap();
         assert!(text.contains("[assistant]") || text.contains("assistant"));

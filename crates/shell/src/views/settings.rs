@@ -1017,6 +1017,7 @@ fn assistant(l: &mut List) {
     let cfg = &st.cfg.assistant;
     l.section(tr("Provider"));
     let providers = [
+        (tr("Lumidedive Free AI"), smooth_core::assistant::Provider::LumidediveFree),
         (tr("Off"), smooth_core::assistant::Provider::Off),
         (tr("Kilo Gateway"), smooth_core::assistant::Provider::KiloGateway),
         (tr("OpenCode"), smooth_core::assistant::Provider::OpenCode),
@@ -1045,7 +1046,13 @@ fn assistant(l: &mut List) {
             )
         }),
     );
-    l.field(tr("Model"), tr("Name known by the provider"), Field::AssistantModel, &cfg.model);
+    if cfg.provider == smooth_core::assistant::Provider::LumidediveFree {
+        let models = ["x-ai/grok-4.1-fast:free", "google/gemini-2.5-flash:free", "deepseek/deepseek-r1:free", "meta-llama/llama-3.3-70b-instruct:free"];
+        let items = models.map(|m| (m, cfg.model.is_empty() && m == models[0] || cfg.model == m, Rc::new(move |c: &mut Config| c.assistant.model = m.into()) as Change));
+        l.pick(tr("Free model"), tr("Lumidedive only uses free Kilo models"), &items);
+    } else {
+        l.field(tr("Model"), tr("Name known by the provider"), Field::AssistantModel, &cfg.model);
+    }
     l.field(tr("Endpoint"), tr("HTTPS endpoint; used only when sending a request"), Field::AssistantEndpoint, &cfg.endpoint);
     if cfg.provider.needs_key() {
         l.field(tr("API key"), tr("Stored securely in Windows Credential Manager"), Field::AssistantKey, "");

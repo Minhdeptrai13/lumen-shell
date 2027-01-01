@@ -981,3 +981,6 @@ Ask Lumidedive… = Ask Lumidedive…
 Send = Send
 Switch off for the original taskbar-style pill = Switch off for the original taskbar-style pill
 Top: a separate notch. Bottom: the original compact pill. = Top: a separate notch. Bottom: the original compact pill.
+Lumidedive Free AI = Lumidedive Free AI
+Free model = Free model
+Lumidedive only uses free Kilo models = Lumidedive only uses free Kilo models

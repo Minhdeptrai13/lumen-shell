@@ -176,7 +176,7 @@ pub fn no_room(st: &State, sh: &Shared, mut ctx: Ctx) -> Vec<Island> {
 pub fn alone(st: &State, ctx: Ctx, len: f32) -> f32 {
     let whole = st.cfg.bar.edge.turn((ctx.w, ctx.h)).0;
     let far = (whole - st.cfg.bar.distance - len).floor();
-    if st.cfg.pill.detached {
+    if st.cfg.pill.detached && st.cfg.pill.place == smooth_core::config::PillPlace::Top {
         return ((whole - len) / 2.0).round();
     }
     match st.cfg.bar.zone(Island::Pill) {
