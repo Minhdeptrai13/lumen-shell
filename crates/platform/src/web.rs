@@ -24,6 +24,60 @@ impl Drop for Handle {
 
 const LIMIT: usize = 8 << 20;
 
+pub fn post(url: &str, headers: &[(&str, &str)], body: &[u8]) -> Result<Vec<u8>> {
+    unsafe {
+        let wide: Vec<u16> = url.encode_utf16().collect();
+        if wide.is_empty() {
+            return Err(E_INVALIDARG.into());
+        }
+        let mut u = URL_COMPONENTS { dwStructSize: size_of::<URL_COMPONENTS>() as u32, dwHostNameLength: u32::MAX, dwUrlPathLength: u32::MAX, ..Default::default() };
+        WinHttpCrackUrl(&wide, 0, &mut u)?;
+        let host = HSTRING::from_wide(std::slice::from_raw_parts(u.lpszHostName.0, u.dwHostNameLength as usize));
+        let after = u.lpszHostName.0.offset_from(wide.as_ptr()) as usize + u.dwHostNameLength as usize;
+        let path = HSTRING::from_wide(&request_path(&wide[after..]));
+        let local = HSTRING::from_wide(&host.to_string().encode_utf16().collect::<Vec<_>>()).to_string().to_lowercase();
+        let local = matches!(local.as_str(), "localhost" | "127.0.0.1" | "[::1]");
+        if u.nScheme != WINHTTP_INTERNET_SCHEME_HTTPS && !(local && u.nScheme == WINHTTP_INTERNET_SCHEME_HTTP) {
+            return Err(E_INVALIDARG.into());
+        }
+        let agent = HSTRING::from(concat!("LumenShell/", env!("CARGO_PKG_VERSION")));
+        let s = Handle::new(WinHttpOpen(&agent, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, None, None, 0))?;
+        WinHttpSetTimeouts(s.0, 5000, 5000, 5000, 20000)?;
+        let c = Handle::new(WinHttpConnect(s.0, &host, u.nPort, 0))?;
+        let r = Handle::new(WinHttpOpenRequest(c.0, w!("POST"), &path, None, None, std::ptr::null(), if u.nScheme == WINHTTP_INTERNET_SCHEME_HTTPS { WINHTTP_FLAG_SECURE } else { 0 }))?;
+        let mut header = String::new();
+        for (name, value) in headers {
+            header.push_str(name);
+            header.push(':');
+            header.push(' ');
+            header.push_str(value);
+            header.push_str("\r\n");
+        }
+        if !header.is_empty() {
+            let h: Vec<u16> = header.encode_utf16().collect();
+            let _ = WinHttpAddRequestHeaders(r.0, &h, WINHTTP_ADDREQ_FLAG_ADD);
+        }
+        WinHttpSendRequest(r.0, None, if body.is_empty() { None } else { Some(body.as_ptr().cast()) }, body.len() as u32, body.len() as u32, 0)?;
+        WinHttpReceiveResponse(r.0, std::ptr::null_mut())?;
+        let (mut code, mut n) = (0u32, 4u32);
+        WinHttpQueryHeaders(r.0, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, None, Some(&mut code as *mut _ as _), &mut n, std::ptr::null_mut())?;
+        let mut out = vec![];
+        let mut b = [0u8; 16384];
+        loop {
+            let mut n = 0;
+            WinHttpReadData(r.0, b.as_mut_ptr().cast(), b.len() as u32, &mut n)?;
+            if n == 0 {
+                break;
+            }
+            out.extend_from_slice(&b[..n as usize]);
+        }
+        if !(200..300).contains(&code) {
+            return Err(Error::new(status(code), String::from_utf8_lossy(&out).into_owned()));
+        }
+        Ok(out)
+    }
+}
+
 pub fn get(url: &str) -> Result<String> {
     get_up_to(url, LIMIT)
 }

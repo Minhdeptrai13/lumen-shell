@@ -133,6 +133,7 @@ choice!(
     DateShows { Day, Windows, Full, Off }
 );
 choice!(Glass { Live, Wallpaper, Solid });
+choice!(PillPlace { Top, Bottom });
 choice!(
     /// The thin line around the glass.
     Border { Normal, Clear, Off }
@@ -888,6 +889,9 @@ pub struct PillCfg {
     /// Keep the pill as a Dynamic Island at the top centre of the screen, separate from
     /// the taskbar. The taskbar stays where it is.
     pub detached: bool,
+    /// Where the Dynamic Island sits. `Bottom` keeps the compact taskbar-style pill;
+    /// `Top` uses the detached notch layout like a modern island.
+    pub place: PillPlace,
     pub at_rest: AtRest,
     /// For `AtRest::Words`. Empty: the greeting.
     pub words: String,
@@ -1238,6 +1242,7 @@ impl Default for PillCfg {
     fn default() -> Self {
         Self {
             detached: true,
+            place: PillPlace::Top,
             at_rest: AtRest::Greeting,
             words: String::new(),
             brightness: true,

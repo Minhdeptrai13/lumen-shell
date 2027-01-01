@@ -43,6 +43,8 @@ pub enum Key {
     Lock(bool, bool),
     /// A shortcut that belongs to Windows, but Windows did not get to see it. With Shift?
     Native(u16, bool),
+    Assistant,
+    Desktop,
 }
 
 /// Handle standalone Win while leaving Win combinations to Windows.
@@ -57,6 +59,7 @@ pub static VOLUME: AtomicBool = AtomicBool::new(false);
 pub static CLIPS: AtomicBool = AtomicBool::new(false);
 pub static SEARCH: AtomicBool = AtomicBool::new(false);
 pub static NOTES: AtomicBool = AtomicBool::new(false);
+pub static ASSISTANT: AtomicBool = AtomicBool::new(false);
 /// Whether anybody wants to know of `Key::Language`: 1 for another language, 2 also for another way to write the same one.
 pub static LANGUAGE: AtomicU8 = AtomicU8::new(0);
 /// Whether anybody wants to know of `Key::Lock`.
@@ -64,6 +67,7 @@ pub static LOCKS: AtomicBool = AtomicBool::new(false);
 /// Set by the shell while the window switcher is open.
 pub static SWITCHING: AtomicBool = AtomicBool::new(false);
 static THREAD: AtomicU32 = AtomicU32::new(0);
+static MOUSE_THREAD: AtomicU32 = AtomicU32::new(0);
 /// When keys for a screenshot were pressed last, in milliseconds since the start of Windows; 0 for never.
 static SNIP: AtomicU64 = AtomicU64::new(0);
 
@@ -146,6 +150,7 @@ struct On {
     clips: bool,
     search: bool,
     notes: bool,
+    assistant: bool,
     switching: bool,
     /// This is the key above Tab, and Alt with it is ours. What it types depends on the keyboard.
     above_tab: bool,
@@ -304,6 +309,10 @@ impl Machine {
             if let Some(k) = k {
                 return Verdict { swallow: true, mask: false, key: (down && !(was && k == Key::Mute)).then_some(k) };
             }
+        }
+        if v.0 == 0x41 && down && !was && self.alt && !self.win && !self.shift && !self.down[VK_LCONTROL.0 as usize] && !self.down[VK_RCONTROL.0 as usize] && on.assistant {
+            self.alt_kept = true;
+            return Verdict { swallow: true, mask: false, key: Some(Key::Assistant) };
         }
         if v == VK_TAB && self.alt && !self.win && on.alt_tab {
             self.alt_left |= on.locked;
@@ -517,6 +526,7 @@ unsafe extern "system" fn hook(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
                     clips: CLIPS.load(Relaxed),
                     search: SEARCH.load(Relaxed),
                     notes: NOTES.load(Relaxed),
+                    assistant: ASSISTANT.load(Relaxed),
                     switching: SWITCHING.load(Relaxed),
                     // By its place on the keyboard.
                     above_tab: k.scanCode == 0x29 && !k.flags.contains(LLKHF_EXTENDED) && SAME_APP.load(Relaxed),
@@ -586,8 +596,57 @@ unsafe extern "system" fn hook(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
     }
 }
 
+unsafe extern "system" fn mouse_hook(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
+    unsafe {
+        if code == HC_ACTION as i32 && w.0 as u32 == WM_LBUTTONDOWN {
+            let m = &*(l.0 as *const MSLLHOOKSTRUCT);
+            let h = WindowFromPoint(m.pt);
+            let root = GetAncestor(h, GA_ROOT);
+            let mut name = [0u16; 64];
+            let n = GetClassNameW(root, &mut name);
+            let root_class = String::from_utf16_lossy(&name[..n as usize]);
+            let desktop = root_class == "Progman" || root_class == "WorkerW";
+            if desktop {
+                let mut result = 0usize;
+                let count = SendMessageTimeoutW(root, 0x1032, WPARAM(0), LPARAM(0), SMTO_NORMAL, 20, Some(&mut result));
+                if count.0 != 0 && result == 0 {
+                    thread_local! { static LAST: RefCell<(i32, i32, u32)> = RefCell::new((0, 0, 0)); }
+                    let ok = LAST.with_borrow_mut(|last| {
+                        let now = m.time;
+                        let dx = (m.pt.x - last.0).abs();
+                        let dy = (m.pt.y - last.1).abs();
+                        let dt = now.wrapping_sub(last.2);
+                        *last = (m.pt.x, m.pt.y, now);
+                        dt <= GetDoubleClickTime() && dx <= GetSystemMetrics(SM_CXDOUBLECLK) && dy <= GetSystemMetrics(SM_CYDOUBLECLK)
+                    });
+                    if ok {
+                        STATE.with_borrow(|(_, post)| post.iter().for_each(|p| p(Key::Desktop)));
+                    }
+                }
+            }
+        }
+        CallNextHookEx(None, code, w, l)
+    }
+}
+
+fn start_mouse(post: Post<Key>) {
+    if MOUSE_THREAD.load(Relaxed) != 0 {
+        return;
+    }
+    crate::util::thread("mouse", move || unsafe {
+        STATE.set((Machine::default(), Some(post)));
+        let Ok(h) = SetWindowsHookExW(WH_MOUSE_LL, Some(mouse_hook), None, 0) else { return };
+        MOUSE_THREAD.store(GetCurrentThreadId(), Relaxed);
+        let mut m = MSG::default();
+        while GetMessageW(&mut m, None, 0, 0).as_bool() {}
+        let _ = UnhookWindowsHookEx(h);
+        MOUSE_THREAD.store(0, Relaxed);
+    });
+}
+
 /// Install the hook. Does nothing if it is already there. If Windows refuses, the next call tries again.
 pub fn start(post: Post<Key>) {
+    start_mouse(post.clone());
     if THREAD.load(Relaxed) != 0 {
         return;
     }
@@ -607,6 +666,12 @@ pub fn start(post: Post<Key>) {
 }
 /// Remove the hook entirely.
 pub fn stop() {
+    let mouse = MOUSE_THREAD.load(Relaxed);
+    if mouse != 0 {
+        unsafe {
+            let _ = PostThreadMessageW(mouse, WM_QUIT, WPARAM(0), LPARAM(0));
+        };
+    }
     let t = THREAD.load(Relaxed);
     if t != 0 {
         unsafe {
@@ -625,8 +690,21 @@ pub fn stop() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    const ALL: On =
-        On { win_only: false, win: true, their_start: false, alt_tab: true, volume: true, clips: true, search: true, notes: true, switching: false, above_tab: false, deaf: false, locked: false };
+    const ALL: On = On {
+        win_only: false,
+        win: true,
+        their_start: false,
+        alt_tab: true,
+        volume: true,
+        clips: true,
+        search: true,
+        notes: true,
+        assistant: true,
+        switching: false,
+        above_tab: false,
+        deaf: false,
+        locked: false,
+    };
     fn run(m: &mut Machine, on: &On, keys: &[(u16, bool)]) -> Vec<Verdict> {
         keys.iter().map(|k| m.step(k.0, k.1, on, 0, false)).collect()
     }

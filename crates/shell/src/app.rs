@@ -1012,7 +1012,8 @@ impl App {
                 }
                 self.after(Tick::Look, self.pause());
             }
-            Tick::Cover => taskbar::cover_again(),
+            Tick::Cover if self.st.cfg.general.replace_taskbar && !self.run.trial => taskbar::cover_again(),
+            Tick::Cover => taskbar::give_back(Duration::ZERO),
             Tick::Tip => self.show_tip(),
             Tick::Peek => self.peek_now(),
             Tick::Line => self.dirty |= topic::MEDIA,
@@ -1702,9 +1703,11 @@ impl App {
                 }
             }
             Msg::Windows(wins::Change::Taskbar) => {
-                if !self.run.trial {
+                if !self.run.trial && self.st.cfg.general.replace_taskbar {
                     taskbar::cover();
                     self.after(Tick::Cover, 300);
+                } else {
+                    taskbar::give_back(Duration::ZERO);
                 }
             }
             Msg::Stats(s, top) => {
@@ -2258,6 +2261,7 @@ impl App {
         keys::CLIPS.store(on && clips, Relaxed);
         keys::SEARCH.store(g.search_key, Relaxed);
         keys::NOTES.store(on && self.st.cfg.home.notifications, Relaxed);
+        keys::ASSISTANT.store(on && self.st.cfg.assistant.provider != smooth_core::assistant::Provider::Off, Relaxed);
         let locks = self.st.cfg.pill.changes;
         keys::LOCKS.store(on && locks, Relaxed);
         if win_only || alt_tab || on && (g.win_key || g.media_keys || clips || locks) {

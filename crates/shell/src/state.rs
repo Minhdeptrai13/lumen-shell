@@ -58,6 +58,7 @@ pub enum What {
     /// A notification on a card in a corner of the screen.
     Note,
     Settings(Page),
+    Assistant,
     Welcome(u8),
 }
 
@@ -203,6 +204,8 @@ pub enum Field {
     Find,
     AssistantModel,
     AssistantEndpoint,
+    AssistantKey,
+    Assistant,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -811,6 +814,7 @@ pub struct State {
     pub installed: bool,
     /// How far the settings were moved from the middle of the screen.
     pub settings_at: (f32, f32),
+    pub assistant_messages: Vec<String>,
 }
 
 /// A screen, as the settings list it.
@@ -990,6 +994,7 @@ impl State {
             autostart: false,
             installed: false,
             settings_at: (0.0, 0.0),
+            assistant_messages: vec![],
         }
     }
     /// Whether things move, or are where they belong at once.
@@ -1050,7 +1055,7 @@ impl State {
     }
     /// Whether dots stand for what is typed here.
     pub fn masked(&self, f: Field) -> bool {
-        f == Field::WifiPassword && !self.wifi_show
+        (f == Field::WifiPassword && !self.wifi_show) || f == Field::AssistantKey
     }
     /// The time at `secs` as the bar shows it.
     pub fn bar_clock(&self, secs: i64) -> String {

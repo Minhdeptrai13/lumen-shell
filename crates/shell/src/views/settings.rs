@@ -34,7 +34,7 @@ fn page(p: Page) -> (char, &'static str) {
         Page::Alerts => (g::BELL, tr("Notifications")),
         Page::Keys => (g::KEYBOARD, tr("Shortcuts")),
         Page::Ai => (g::BOLT, tr("AI limits")),
-        Page::Assistant => (g::BOLT, tr("Assistant")),
+        Page::Assistant => (g::ASSISTANT, tr("Lumidedive")),
         Page::Feeds => (g::GLOBE, tr("Weather and accounts")),
         Page::Privacy => (g::SHIELD, tr("Privacy")),
         Page::About => (g::INFO, tr("About")),
@@ -882,7 +882,14 @@ fn pill(l: &mut List) {
     let st = l.ui.st;
     let cfg = &st.cfg;
     l.section(tr("Pill"));
-    l.toggle(tr("Dynamic Island at the top"), tr("Keep the pill at the top centre as a notch, separate from the taskbar"), cfg.pill.detached, |c| c.pill.detached ^= true);
+    l.toggle(tr("Dynamic Island"), tr("Switch off for the original taskbar-style pill"), cfg.pill.detached, |c| c.pill.detached ^= true);
+    if cfg.pill.detached {
+        l.pick(
+            tr("Island position"),
+            tr("Top: a separate notch. Bottom: the original compact pill."),
+            picks!(cfg.pill.place, pill.place; tr("Top") => PillPlace::Top, tr("Bottom") => PillPlace::Bottom),
+        );
+    }
     let rests = at_rest();
     let widest = rests.iter().map(|r| l.ui.p.measure(r.1, 13.0, 600)).fold(0.0, f32::max);
     let label = rests.iter().find(|r| r.0 == cfg.pill.at_rest).map_or("", |r| r.1);
@@ -1008,17 +1015,40 @@ fn assistant(l: &mut List) {
     let st = l.ui.st;
     let cfg = &st.cfg.assistant;
     l.section(tr("Provider"));
+    let providers = [
+        (tr("Off"), smooth_core::assistant::Provider::Off),
+        (tr("Kilo Gateway"), smooth_core::assistant::Provider::KiloGateway),
+        (tr("OpenCode"), smooth_core::assistant::Provider::OpenCode),
+        (tr("Gemini"), smooth_core::assistant::Provider::Gemini),
+        (tr("OpenAI-compatible"), smooth_core::assistant::Provider::OpenAi),
+        (tr("Anthropic"), smooth_core::assistant::Provider::Anthropic),
+        (tr("OpenRouter"), smooth_core::assistant::Provider::OpenRouter),
+        (tr("Groq"), smooth_core::assistant::Provider::Groq),
+        (tr("Mistral"), smooth_core::assistant::Provider::Mistral),
+        (tr("xAI"), smooth_core::assistant::Provider::Xai),
+        (tr("Ollama / local"), smooth_core::assistant::Provider::Ollama),
+    ];
     l.pick(
         tr("Provider"),
         tr("Nothing is sent until a provider is chosen"),
-        &[
-            (tr("Off"), cfg.provider == smooth_core::assistant::Provider::Off, Rc::new(|c| c.assistant.provider = smooth_core::assistant::Provider::Off)),
-            (tr("OpenAI-compatible"), cfg.provider == smooth_core::assistant::Provider::OpenAi, Rc::new(|c| c.assistant.provider = smooth_core::assistant::Provider::OpenAi)),
-            (tr("Anthropic"), cfg.provider == smooth_core::assistant::Provider::Anthropic, Rc::new(|c| c.assistant.provider = smooth_core::assistant::Provider::Anthropic)),
-        ],
+        &providers.map(|(name, provider)| {
+            (
+                name,
+                cfg.provider == provider,
+                Rc::new(move |c: &mut Config| {
+                    c.assistant.provider = provider;
+                    if c.assistant.endpoint.is_empty() {
+                        c.assistant.endpoint = provider.default_endpoint().into();
+                    }
+                }) as Change,
+            )
+        }),
     );
     l.field(tr("Model"), tr("Name known by the provider"), Field::AssistantModel, &cfg.model);
     l.field(tr("Endpoint"), tr("HTTPS endpoint; used only when sending a request"), Field::AssistantEndpoint, &cfg.endpoint);
+    if cfg.provider.needs_key() {
+        l.field(tr("API key"), tr("Stored securely in Windows Credential Manager"), Field::AssistantKey, "");
+    }
     l.toggle(tr("Voice"), tr("Listening and speaking are opt-in and start only when requested"), cfg.voice, |c| c.assistant.voice ^= true);
 }
 

@@ -1003,6 +1003,13 @@ impl App {
         };
         match f {
             Field::Search | Field::Filter | Field::Clips | Field::Find => {}
+            Field::Assistant => {
+                if self.st.cfg.assistant.provider != smooth_core::assistant::Provider::Off && !text.is_empty() {
+                    self.st.assistant_messages.push(format!("Bạn: {text}"));
+                    clear(self);
+                    self.dirty |= topic::VIEW | topic::EDIT;
+                }
+            }
             Field::FolderName => self.set_field(None),
             Field::Todo | Field::Agenda => {
                 let today = self.st.today();
@@ -1081,7 +1088,7 @@ impl App {
                     self.say(tr("There is no such file"), &from);
                 }
             }
-            Field::Name | Field::Words | Field::Engine | Field::Github | Field::AssistantModel | Field::AssistantEndpoint => self.set_field(None),
+            Field::Name | Field::Words | Field::Engine | Field::Github | Field::AssistantModel | Field::AssistantEndpoint | Field::AssistantKey => self.set_field(None),
         }
     }
     /// Fields that hold a setting take effect when they are left.

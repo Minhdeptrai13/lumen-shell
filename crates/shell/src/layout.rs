@@ -38,7 +38,7 @@ pub fn mirrored(st: &State) -> bool {
 pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f32, f32))>) -> Vec<(Island, Rect)> {
     let bar = &st.cfg.bar;
     let (edge, margin) = (bar.edge, bar.distance);
-    let detached = st.cfg.pill.detached;
+    let detached = st.cfg.pill.detached && st.cfg.pill.place == smooth_core::config::PillPlace::Top;
     let (width, grown) = (edge.turn((ctx.w, ctx.h)).0, grown.filter(|(i, _)| detached && *i == Island::Pill || !edge.upright()));
     let order: Vec<_> = st.islands_on(ctx.monitor).collect();
     let at = |i: Island| order.iter().position(|o| *o == i).unwrap_or(0);
