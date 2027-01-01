@@ -141,6 +141,51 @@ pub fn decode(bytes: &[u8], max: u32) -> Result<Pixels> {
 pub fn save_png(path: &std::path::Path, p: &Pixels) -> Result<()> {
     Ok(std::fs::write(path, png(p)?)?)
 }
+/// Capture the virtual desktop on demand and encode a bounded PNG for an AI
+/// request. The caller is responsible for asking before sending it anywhere.
+pub fn screenshot_png(max_side: u32) -> Result<Vec<u8>> {
+    unsafe {
+        let initialized = CoInitializeEx(None, COINIT_MULTITHREADED).is_ok();
+        let result = (|| -> Result<Vec<u8>> {
+            let (x, y, w, h) = (GetSystemMetrics(SM_XVIRTUALSCREEN), GetSystemMetrics(SM_YVIRTUALSCREEN), GetSystemMetrics(SM_CXVIRTUALSCREEN), GetSystemMetrics(SM_CYVIRTUALSCREEN));
+            if w <= 0 || h <= 0 || w as usize * h as usize > MOST_PIXELS {
+                return Err(E_INVALIDARG.into());
+            }
+            let screen = GetDC(None);
+            if screen.is_invalid() {
+                return Err(Error::from_thread());
+            }
+            let memory = CreateCompatibleDC(Some(screen));
+            if memory.is_invalid() {
+                ReleaseDC(None, screen);
+                return Err(Error::from_thread());
+            }
+            let bitmap = CreateCompatibleBitmap(screen, w, h);
+            if bitmap.is_invalid() {
+                let _ = DeleteDC(memory);
+                ReleaseDC(None, screen);
+                return Err(Error::from_thread());
+            }
+            let previous = SelectObject(memory, bitmap.into());
+            let copied = BitBlt(memory, 0, 0, w, h, Some(screen), x, y, SRCCOPY | CAPTUREBLT).is_ok();
+            let pixels = copied.then(|| from_hbitmap(bitmap)).flatten();
+            let _ = SelectObject(memory, previous);
+            let _ = DeleteObject(bitmap.into());
+            let _ = DeleteDC(memory);
+            ReleaseDC(None, screen);
+            let mut pixels = pixels.ok_or(Error::from(E_FAIL))?;
+            if max_side > 0 && pixels.w.max(pixels.h) > max_side {
+                let scale = max_side as f64 / pixels.w.max(pixels.h) as f64;
+                pixels = pixels.shrink((pixels.w as f64 * scale) as u32, (pixels.h as f64 * scale) as u32);
+            }
+            png(&pixels)
+        })();
+        if initialized {
+            CoUninitialize();
+        }
+        result
+    }
+}
 /// As a PNG file has it.
 pub fn png(p: &Pixels) -> Result<Vec<u8>> {
     unsafe {

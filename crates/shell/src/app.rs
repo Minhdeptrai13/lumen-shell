@@ -1993,6 +1993,28 @@ impl App {
                     self.dirty |= topic::POWER;
                 }
             }
+            Msg::AssistantChunk(chunk) => {
+                if !chunk.is_empty() {
+                    self.st.assistant_reply.get_or_insert_with(String::new).push_str(&chunk);
+                    self.dirty |= topic::VIEW;
+                }
+            }
+            Msg::TerminalOutput(cwd, output) => {
+                self.st.terminal_busy = false;
+                if !cwd.is_empty() {
+                    self.st.terminal_cwd = cwd;
+                }
+                self.st.terminal_output.push_str(&output);
+                if self.st.terminal_output.len() > 24_000 {
+                    let cut = self.st.terminal_output.len() - 24_000;
+                    let mut boundary = cut;
+                    while !self.st.terminal_output.is_char_boundary(boundary) {
+                        boundary += 1;
+                    }
+                    self.st.terminal_output.drain(..boundary);
+                }
+                self.dirty |= topic::VIEW;
+            }
             Msg::Ejected(d, done) => {
                 self.st.ejecting.retain(|n| *n != d.number);
                 self.dirty |= topic::POWER;
@@ -2831,6 +2853,10 @@ impl App {
                 self.st.assistant_busy = false;
                 self.st.drafts.entry(Field::Assistant).or_default();
                 self.set_field(Some(Field::Assistant));
+            }
+            What::Terminal => {
+                self.st.drafts.entry(Field::Terminal).or_default();
+                self.set_field(Some(Field::Terminal));
             }
             What::Start => {
                 self.st.start_folder = None;

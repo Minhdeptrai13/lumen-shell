@@ -21,6 +21,80 @@ use smooth_platform::{apps, audio, clipboard, desks, media, net, notify, power, 
 use std::time::{Duration, Instant};
 use windows::Win32::UI::Input::KeyboardAndMouse::VK_SHIFT;
 
+fn base64(bytes: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for part in bytes.chunks(3) {
+        let a = part[0] as u32;
+        let b = part.get(1).copied().unwrap_or(0) as u32;
+        let c = part.get(2).copied().unwrap_or(0) as u32;
+        let n = (a << 16) | (b << 8) | c;
+        out.push(TABLE[((n >> 18) & 63) as usize] as char);
+        out.push(TABLE[((n >> 12) & 63) as usize] as char);
+        out.push(if part.len() > 1 { TABLE[((n >> 6) & 63) as usize] as char } else { '=' });
+        out.push(if part.len() > 2 { TABLE[(n & 63) as usize] as char } else { '=' });
+    }
+    out
+}
+
+fn run_terminal(cwd: &str, command: &str) -> (String, String) {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    let escaped_cwd = cwd.replace('\'', "''");
+    let script = format!(
+        "$OutputEncoding=[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false)\nSet-Location -LiteralPath '{escaped_cwd}'\n{command}\nWrite-Output \"`n__LUMEN_CWD__=$((Get-Location).Path)\"\n"
+    );
+    let encoded = base64(&script.encode_utf16().flat_map(u16::to_le_bytes).collect::<Vec<_>>());
+    let result = std::process::Command::new(util::system(r"WindowsPowerShell\v1.0\powershell.exe"))
+        .args(["-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", &encoded])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output();
+    match result {
+        Ok(output) => {
+            let mut text = String::from_utf8_lossy(&output.stdout).into_owned();
+            text.push_str(&String::from_utf8_lossy(&output.stderr));
+            let marker = "\n__LUMEN_CWD__=";
+            let new_cwd = text.rfind(marker).map_or_else(
+                || cwd.to_string(),
+                |at| {
+                    let path = text[at + marker.len()..].lines().next().unwrap_or("").trim().to_string();
+                    if path.is_empty() {
+                        cwd.to_string()
+                    } else {
+                        path
+                    }
+                },
+            );
+            if let Some(at) = text.rfind(marker) {
+                text.truncate(at);
+            }
+            if text.len() > 16_000 {
+                let cut = text.len() - 16_000;
+                let mut boundary = cut;
+                while !text.is_char_boundary(boundary) {
+                    boundary += 1;
+                }
+                text.drain(..boundary);
+            }
+            (new_cwd, text)
+        }
+        Err(error) => (cwd.to_string(), format!("Could not start PowerShell: {error}\n")),
+    }
+}
+
+#[cfg(test)]
+mod terminal_tests {
+    use super::run_terminal;
+
+    #[test]
+    fn embedded_terminal_runs_a_command_and_keeps_its_directory() {
+        let cwd = std::env::current_dir().unwrap().to_string_lossy().into_owned();
+        let (next, output) = run_terminal(&cwd, "Write-Output 'embedded terminal works'; Set-Location ..");
+        assert!(output.contains("embedded terminal works"), "{output:?}");
+        assert_eq!(std::path::Path::new(&next), std::path::Path::new(&cwd).parent().unwrap());
+    }
+}
+
 /// Where an action was started.
 #[derive(Clone, Copy)]
 pub struct At {
@@ -67,8 +141,14 @@ fn brings_nothing(a: &Act) -> bool {
 }
 
 impl App {
-    fn send_assistant(&mut self, text: String) {
-        if text.trim().is_empty() || self.st.assistant_busy {
+    fn send_assistant(&mut self, mut text: String, observe: bool) {
+        if self.st.assistant_busy {
+            return;
+        }
+        if observe && text.trim().is_empty() {
+            text = "Describe what is visible on my screen and help with the task.".into();
+        }
+        if text.trim().is_empty() {
             return;
         }
         let cfg = self.st.cfg.assistant.clone();
@@ -112,18 +192,48 @@ impl App {
                 if endpoint.is_empty() || cfg.model.trim().is_empty() {
                     return Err(tr("Choose a model and endpoint in Settings").to_string());
                 }
+                let image_url = if observe {
+                    let png = smooth_platform::image::screenshot_png(1440).map_err(|e| e.to_string())?;
+                    Some(format!("data:image/png;base64,{}", base64(&png)))
+                } else {
+                    None
+                };
                 let (url, headers, body) = if provider == smooth_core::assistant::Provider::Anthropic {
                     let mut headers = vec![("Content-Type", "application/json".to_string()), ("anthropic-version", "2023-06-01".to_string())];
                     if !key.is_empty() {
                         headers.push(("x-api-key", key));
                     }
-                    (format!("{endpoint}/messages"), headers, smooth_core::assistant::anthropic_messages_body(&cfg.model, &messages).map_err(|e| e.to_string())?)
+                    (format!("{endpoint}/messages"), headers, smooth_core::assistant::anthropic_messages_body_with_image(&cfg.model, &messages, image_url.as_deref()).map_err(|e| e.to_string())?)
                 } else {
                     let mut headers = vec![("Content-Type", "application/json".to_string())];
                     if !key.is_empty() {
                         headers.push(("Authorization", format!("Bearer {key}")));
                     }
-                    (format!("{endpoint}/chat/completions"), headers, smooth_core::assistant::openai_messages_body(&cfg.model, &messages).map_err(|e| e.to_string())?)
+                    let url = format!("{endpoint}/chat/completions");
+                    let body = smooth_core::assistant::openai_stream_body_with_image(&cfg.model, &messages, image_url.as_deref()).map_err(|e| e.to_string())?;
+                    let refs: Vec<(&str, &str)> = headers.iter().map(|(name, value)| (*name, value.as_str())).collect();
+                    let mut decoder = smooth_core::assistant::SseDecoder::default();
+                    let mut answer = String::new();
+                    let stream_link = link.clone();
+                    smooth_platform::web::post_stream(&url, &refs, body.as_bytes(), |chunk| {
+                        for payload in decoder.push(chunk) {
+                            if let Some(delta) = smooth_core::assistant::openai_delta(&payload) {
+                                answer.push_str(&delta);
+                                stream_link.send(crate::jobs::Msg::AssistantChunk(delta));
+                            }
+                        }
+                    })
+                    .map_err(|e| e.to_string())?;
+                    for payload in decoder.finish() {
+                        if let Some(delta) = smooth_core::assistant::openai_delta(&payload) {
+                            answer.push_str(&delta);
+                            stream_link.send(crate::jobs::Msg::AssistantChunk(delta));
+                        }
+                    }
+                    if answer.trim().is_empty() {
+                        return Err(tr("The provider returned an unreadable response").to_string());
+                    }
+                    return Ok(answer);
                 };
                 let refs: Vec<(&str, &str)> = headers.iter().map(|(name, value)| (*name, value.as_str())).collect();
                 let answer = smooth_platform::web::post(&url, &refs, body.as_bytes()).map_err(|e| e.to_string())?;
@@ -610,6 +720,15 @@ impl App {
                 self.set_field(Some(Field::Assistant));
                 self.dirty |= topic::EDIT | topic::VIEW;
             }
+            Act::AssistantObserve => {
+                self.st.assistant_screenshot_confirm = !self.st.assistant_screenshot_confirm;
+                self.dirty |= topic::VIEW;
+            }
+            Act::AssistantConfirmObserve => {
+                self.st.assistant_screenshot_confirm = false;
+                let text = self.st.draft(Field::Assistant).trim().to_string();
+                self.send_assistant(text, true);
+            }
             Act::Result(i) => {
                 if let Some(h) = self.st.results.get(i).cloned() {
                     self.chose(&h);
@@ -773,6 +892,10 @@ impl App {
             }
             Act::RunDialog => self.run_dialog(),
             Act::Terminal(admin) => {
+                if !admin {
+                    self.open(What::Terminal, Some(at.monitor), Some(at.from));
+                    return;
+                }
                 self.expect();
                 self.close(false);
                 util::thread("terminal", move || {
@@ -1125,7 +1248,22 @@ impl App {
         match f {
             Field::Search | Field::Filter | Field::Clips | Field::Find => {}
             Field::Assistant => {
-                self.send_assistant(text);
+                self.send_assistant(text, false);
+            }
+            Field::Terminal => {
+                if text.is_empty() || self.st.terminal_busy {
+                    return;
+                }
+                self.st.drafts.insert(Field::Terminal, TextBox::default());
+                self.st.terminal_output.push_str(&format!("\n{}> {text}\n", self.st.terminal_cwd));
+                self.st.terminal_busy = true;
+                self.dirty |= topic::EDIT | topic::VIEW;
+                let cwd = self.st.terminal_cwd.clone();
+                let link = self.link.clone();
+                std::thread::spawn(move || {
+                    let (cwd, output) = run_terminal(&cwd, &text);
+                    link.send(crate::jobs::Msg::TerminalOutput(cwd, output));
+                });
             }
             Field::AssistantKey => {
                 let provider = format!("{:?}", self.st.cfg.assistant.provider).to_lowercase();

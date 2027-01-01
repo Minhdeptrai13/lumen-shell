@@ -255,7 +255,7 @@ fn items(st: &State, ctx: Ctx, m: &Menu) -> Vec<Option<Item>> {
                         Act::Set(std::rc::Rc::new(move |c: &mut Config| {
                             c.assistant.provider = provider;
                             c.assistant.endpoint = provider.default_endpoint().into();
-                            c.assistant.model = if provider == smooth_core::assistant::Provider::LumidediveFree { "nvidia/nemotron-3.5-lightning:free".into() } else { String::new() };
+                            c.assistant.model = if provider == smooth_core::assistant::Provider::LumidediveFree { "nvidia/nemotron-3.5-super-vl:free".into() } else { String::new() };
                         })),
                     )
                 })
@@ -264,8 +264,8 @@ fn items(st: &State, ctx: Ctx, m: &Menu) -> Vec<Option<Item>> {
         Menu::AssistantModel => {
             let models = if st.assistant_models.is_empty() {
                 vec![
-                    ("nvidia/nemotron-3.5-lightning:free".to_string(), true),
                     ("nvidia/nemotron-3.5-super-vl:free".to_string(), true),
+                    ("nvidia/nemotron-3.5-lightning:free".to_string(), true),
                     ("nvidia/nemotron-3.5-lightning".to_string(), false),
                     ("nvidia/nemotron-3.5-super-vl".to_string(), false),
                 ]

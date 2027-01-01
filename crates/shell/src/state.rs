@@ -61,6 +61,7 @@ pub enum What {
     /// The compact, expanded Dynamic Island controls.
     Dynamic,
     Assistant,
+    Terminal,
     Welcome(u8),
 }
 
@@ -213,6 +214,7 @@ pub enum Field {
     AssistantKey,
     AssistantFind,
     Assistant,
+    Terminal,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -365,6 +367,8 @@ pub enum Act {
     Submit(Field),
     AssistantCheck,
     AssistantPrompt(String),
+    AssistantObserve,
+    AssistantConfirmObserve,
     Slide(Slide),
     Result(usize),
     Session(Session),
@@ -826,6 +830,10 @@ pub struct State {
     pub assistant_messages: Vec<String>,
     pub assistant_reply: Option<String>,
     pub assistant_busy: bool,
+    pub assistant_screenshot_confirm: bool,
+    pub terminal_output: String,
+    pub terminal_cwd: String,
+    pub terminal_busy: bool,
     /// Models fetched from Kilo Gateway. The boolean marks models advertised as free.
     pub assistant_models: Vec<(String, bool)>,
     pub assistant_models_loading: bool,
@@ -1011,6 +1019,10 @@ impl State {
             assistant_messages: vec![],
             assistant_reply: None,
             assistant_busy: false,
+            assistant_screenshot_confirm: false,
+            terminal_output: String::new(),
+            terminal_cwd: std::env::current_dir().unwrap_or_default().to_string_lossy().into_owned(),
+            terminal_busy: false,
             assistant_models: vec![],
             assistant_models_loading: false,
         }

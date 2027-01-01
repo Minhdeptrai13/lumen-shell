@@ -138,7 +138,9 @@ pub enum Msg {
     /// Model IDs and whether the provider advertises them as free.
     AssistantModels(Result<Vec<(String, bool)>, String>),
     AssistantCheck(Result<(), String>),
+    AssistantChunk(String),
     AssistantAnswer(Result<String, String>),
+    TerminalOutput(String, String),
     /// Settings from such a file; `None` if there are none in it.
     Loaded(Option<Box<Config>>),
     /// Colour under the pointer while picking; `true` when it was clicked.

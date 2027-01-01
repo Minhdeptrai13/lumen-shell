@@ -8,7 +8,7 @@ use smooth_core::rect;
 const W: f32 = 520.0;
 
 pub fn size(st: &State, ctx: Ctx) -> (f32, f32) {
-    let h: f32 = if st.assistant_reply.is_some() { 290.0 } else { 158.0 };
+    let h: f32 = if st.assistant_reply.is_some() { 290.0 } else { 190.0 };
     (W.min(ctx.w - 24.0), h.min(ctx.h - 12.0))
 }
 
@@ -39,15 +39,19 @@ pub fn draw(ui: &mut Ui) {
     ui.text(status, rect(notch.x + 102.0, top.y + 19.0, a.w - 154.0, 17.0), 11.0, 400, c.dim);
 
     let field_y = top.bottom() + 4.0;
-    let field = rect(a.x, field_y, a.w - 48.0, 42.0);
+    let field = rect(a.x, field_y, a.w - 90.0, 42.0);
     ui.field(field, Field::Assistant, tr("Ask Lumidedive…"), Some(g::ASSISTANT), 14.0);
+    ui.icon_button(rect(a.right() - 82.0, field.y, 36.0, 42.0), g::CAMERA, if ui.st.assistant_screenshot_confirm { tr("Cancel") } else { tr("Screenshot") }, Act::AssistantObserve);
     ui.icon_button(rect(a.right() - 42.0, field.y, 42.0, 42.0), g::PLAY, tr("Send"), Act::Submit(Field::Assistant));
 
     let chip_y = field.bottom() + 8.0;
     ui.button(rect(a.x, chip_y, 112.0, 28.0), None, tr("Translate"), Kind::Quiet, Act::AssistantPrompt("Dịch: ".into()));
     ui.button(rect(a.x + 120.0, chip_y, 96.0, 28.0), None, tr("Search"), Kind::Quiet, Act::AssistantPrompt("Tìm kiếm: ".into()));
 
-    if let Some(reply) = &ui.st.assistant_reply {
+    if ui.st.assistant_screenshot_confirm {
+        ui.text("A screenshot will be sent to the selected AI provider. It may be logged or used to improve services.", rect(a.x, chip_y + 34.0, a.w - 150.0, 52.0), 11.0, 400, c.dim);
+        ui.button(rect(a.right() - 140.0, chip_y + 40.0, 140.0, 34.0), None, tr("Send"), Kind::Primary, Act::AssistantConfirmObserve);
+    } else if let Some(reply) = &ui.st.assistant_reply {
         let answer = rect(a.x, chip_y + 36.0, a.w, (a.bottom() - chip_y - 36.0).max(36.0));
         ui.para(reply, answer, 13.0, c.text);
     }

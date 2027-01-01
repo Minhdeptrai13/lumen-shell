@@ -11,6 +11,7 @@ pub mod quick;
 pub mod settings;
 pub mod start;
 pub mod switcher;
+pub mod terminal;
 pub mod update;
 pub mod welcome;
 pub mod widgets;
@@ -77,6 +78,7 @@ pub fn title(st: &State, w: &What) -> String {
         What::Settings(_) => tr("Settings").into(),
         What::Dynamic => tr("Dynamic Island").into(),
         What::Assistant => tr("Lumidedive").into(),
+        What::Terminal => tr("Terminal").into(),
         What::Welcome(_) => smooth_core::APP.into(),
         What::Switcher => tr("Switch windows").into(),
         What::Menu(Menu::Uninstall(id)) => menu::question(st, id),
@@ -132,6 +134,7 @@ pub fn topics(w: &What) -> u32 {
         What::Note => NOTES | ICONS,
         What::Settings(_) | What::Welcome(_) => VIEW | EDIT | ICONS | UPDATE | PLAYERS,
         What::Assistant => VIEW | EDIT,
+        What::Terminal => VIEW | EDIT,
         What::Dynamic => MEDIA | SOUND | TIMER | LISTS | NOTES | AGENDA | CLOCK | VIEW | EDIT,
     }
 }
@@ -227,6 +230,7 @@ pub fn size(st: &State, sh: &Shared, ctx: Ctx, w: &What) -> (f32, f32) {
         What::Tip(t) => (sh.measure(t, 12.5, 400, None).0.min(640.0).ceil() + 22.0 + if swatch(t).is_some() { 22.0 } else { 0.0 }, 30.0),
         What::Settings(_) => (settings::W.min(ctx.w - 24.0), settings::H.min(ctx.h - 90.0)),
         What::Assistant => assistant::size(st, ctx),
+        What::Terminal => terminal::size(ctx),
         What::Dynamic => dynamic::size(st, ctx),
         What::Welcome(_) => welcome::SIZE,
     }
@@ -281,6 +285,7 @@ pub fn draw(ui: &mut Ui, w: &What) {
         }
         What::Settings(p) => settings::draw(ui, *p),
         What::Assistant => assistant::draw(ui),
+        What::Terminal => terminal::draw(ui),
         What::Dynamic => dynamic::draw(ui),
         What::Welcome(n) => welcome::draw(ui, *n),
     }

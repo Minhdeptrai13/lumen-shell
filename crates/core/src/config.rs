@@ -1069,7 +1069,7 @@ pub struct AssistantCfg {
 
 impl Default for AssistantCfg {
     fn default() -> Self {
-        Self { provider: crate::assistant::Provider::LumidediveFree, model: "nvidia/nemotron-3.5-lightning:free".into(), endpoint: "https://api.kilo.ai/api/gateway".into(), voice: false }
+        Self { provider: crate::assistant::Provider::LumidediveFree, model: "nvidia/nemotron-3.5-super-vl:free".into(), endpoint: "https://api.kilo.ai/api/gateway".into(), voice: false }
     }
 }
 
@@ -1422,6 +1422,9 @@ impl Config {
             assistant: section(&t, "assistant"),
             tools: section(&t, "tools"),
         };
+        if c.assistant.provider == crate::assistant::Provider::LumidediveFree && c.assistant.model == "nvidia/nemotron-3.5-lightning:free" {
+            c.assistant.model = "nvidia/nemotron-3.5-super-vl:free".into();
+        }
         // Up to 0.6 there was one row, and at its end the button for the desktop went to the corner by itself.
         if t.get("bar").is_some_and(|b| b.get("right").is_none()) && c.bar.order.last() == Some(&Island::ShowDesktop) {
             c.bar.put(Island::ShowDesktop, Some(Zone::Right));
@@ -1537,11 +1540,23 @@ mod tests {
     fn assistant_free_defaults_and_has_no_secret_in_config() {
         let c = Config::default();
         assert_eq!(c.assistant.provider, crate::assistant::Provider::LumidediveFree);
+        assert_eq!(c.assistant.model, "nvidia/nemotron-3.5-super-vl:free");
         assert!(!c.assistant.voice);
         let text = c.text().unwrap();
         assert!(text.contains("[assistant]") || text.contains("assistant"));
         assert!(!text.to_lowercase().contains("api_key"));
         assert!(!text.to_lowercase().contains("credential_blob"));
+    }
+    #[test]
+    fn old_free_text_model_moves_to_the_free_vision_model() {
+        let c = Config::parse(
+            r#"
+            [assistant]
+            provider = "lumidedive-free"
+            model = "nvidia/nemotron-3.5-lightning:free"
+            "#,
+        );
+        assert_eq!(c.assistant.model, "nvidia/nemotron-3.5-super-vl:free");
     }
 
     #[test]

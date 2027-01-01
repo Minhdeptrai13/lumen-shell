@@ -25,6 +25,13 @@ impl Drop for Handle {
 const LIMIT: usize = 8 << 20;
 
 pub fn post(url: &str, headers: &[(&str, &str)], body: &[u8]) -> Result<Vec<u8>> {
+    post_with(url, headers, body, |_| {})
+}
+/// POST and expose response chunks as WinHTTP receives them.
+pub fn post_stream(url: &str, headers: &[(&str, &str)], body: &[u8], on_chunk: impl FnMut(&[u8])) -> Result<()> {
+    post_with(url, headers, body, on_chunk).map(|_| ())
+}
+fn post_with(url: &str, headers: &[(&str, &str)], body: &[u8], mut on_chunk: impl FnMut(&[u8])) -> Result<Vec<u8>> {
     unsafe {
         let wide: Vec<u16> = url.encode_utf16().collect();
         if wide.is_empty() {
@@ -77,6 +84,10 @@ pub fn post(url: &str, headers: &[(&str, &str)], body: &[u8]) -> Result<Vec<u8>>
             if n == 0 {
                 break;
             }
+            if out.len().saturating_add(n as usize) > LIMIT {
+                return Err(ERROR_FILE_TOO_LARGE.into());
+            }
+            on_chunk(&b[..n as usize]);
             out.extend_from_slice(&b[..n as usize]);
         }
         if !(200..300).contains(&code) {
