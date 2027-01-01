@@ -129,8 +129,8 @@ mod tests {
     #[test]
     fn providers_and_local_defaults() {
         assert_eq!(Provider::ALL.len(), 11);
-        assert!(Provider::Off.needs_key() == false);
-        assert!(Provider::Ollama.needs_key() == false);
+        assert!(!Provider::Off.needs_key());
+        assert!(!Provider::Ollama.needs_key());
         assert!(Provider::KiloGateway.needs_key());
         assert!(Provider::OpenAi.default_endpoint().starts_with("https://"));
         assert!(Provider::Ollama.default_endpoint().starts_with("http://localhost"));
