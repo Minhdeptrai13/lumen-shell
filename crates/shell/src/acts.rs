@@ -82,19 +82,6 @@ fn run_terminal(cwd: &str, command: &str) -> (String, String) {
     }
 }
 
-#[cfg(test)]
-mod terminal_tests {
-    use super::run_terminal;
-
-    #[test]
-    fn embedded_terminal_runs_a_command_and_keeps_its_directory() {
-        let cwd = std::env::current_dir().unwrap().to_string_lossy().into_owned();
-        let (next, output) = run_terminal(&cwd, "Write-Output 'embedded terminal works'; Set-Location ..");
-        assert!(output.contains("embedded terminal works"), "{output:?}");
-        assert_eq!(std::path::Path::new(&next), std::path::Path::new(&cwd).parent().unwrap());
-    }
-}
-
 /// Where an action was started.
 #[derive(Clone, Copy)]
 pub struct At {
@@ -1417,5 +1404,18 @@ impl App {
         self.st.todos.retain(|t| !(t.done && t.day < today));
         let old = self.st.now - 90 * 86400;
         self.st.own.retain(|e| e.start > old);
+    }
+}
+
+#[cfg(test)]
+mod terminal_tests {
+    use super::run_terminal;
+
+    #[test]
+    fn embedded_terminal_runs_a_command_and_keeps_its_directory() {
+        let cwd = std::env::current_dir().unwrap().to_string_lossy().into_owned();
+        let (next, output) = run_terminal(&cwd, "Write-Output 'embedded terminal works'; Set-Location ..");
+        assert!(output.contains("embedded terminal works"), "{output:?}");
+        assert_eq!(std::path::Path::new(&next), std::path::Path::new(&cwd).parent().unwrap());
     }
 }
