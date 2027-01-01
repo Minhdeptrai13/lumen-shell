@@ -403,6 +403,7 @@ fn keys_of(p: Page) -> &'static [&'static str] {
             "status.keyboard",
             "status.keyboard_pill",
             "pill.detached",
+            "pill.place",
             "pill.at_rest",
             "pill.brightness",
             "pill.changes",
