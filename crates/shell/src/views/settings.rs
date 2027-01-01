@@ -34,6 +34,7 @@ fn page(p: Page) -> (char, &'static str) {
         Page::Alerts => (g::BELL, tr("Notifications")),
         Page::Keys => (g::KEYBOARD, tr("Shortcuts")),
         Page::Ai => (g::BOLT, tr("AI limits")),
+        Page::Assistant => (g::BOLT, tr("Assistant")),
         Page::Feeds => (g::GLOBE, tr("Weather and accounts")),
         Page::Privacy => (g::SHIELD, tr("Privacy")),
         Page::About => (g::INFO, tr("About")),
@@ -482,6 +483,7 @@ fn keys_of(p: Page) -> &'static [&'static str] {
         ],
         Page::Keys => &["general.win_key", "general.alt_tab", "general.media_keys", "general.clips_key", "general.search_key", "switcher.same_app"],
         Page::Ai => &["ai.t3", "ai.claude", "ai.codex", "ai.ask_claude", "ai.ask_codex", "ai.orca", "ai.number", "ai.both", "ai.count", "ai.detail", "ai.grouped", "ai.warn"],
+        Page::Assistant => &["assistant.provider", "assistant.model", "assistant.endpoint", "assistant.voice"],
         Page::Feeds => &["weather.units", "weather.air"],
         Page::Privacy => &["feeds.clipboard", "feeds.skip_secrets", "feeds.forget_days", "feeds.remember"],
         Page::About => &["general.updates"],
@@ -518,6 +520,7 @@ fn page_rows(l: &mut List, p: Page) {
         Page::Alerts => alerts(l),
         Page::Keys => keys(l),
         Page::Ai => ai(l),
+        Page::Assistant => assistant(l),
         Page::Feeds => feeds(l),
         Page::Privacy => privacy(l),
         Page::About => about(l),
@@ -999,6 +1002,24 @@ fn home(l: &mut List) {
     l.pick(tr("Break after focus"), tr("Starts by itself"), picks!(cfg.home.break_minutes, home.break_minutes; tr("Off") => 0, "5" => 5, "10" => 10, "15" => 15));
     l.section(tr("Calendar"));
     l.pick(tr("Remind before events"), tr("Minutes"), picks!(cfg.home.remind_minutes, home.remind_minutes; tr("Off") => 0, "5" => 5, "10" => 10, "15" => 15, "30" => 30, "60" => 60));
+}
+
+fn assistant(l: &mut List) {
+    let st = l.ui.st;
+    let cfg = &st.cfg.assistant;
+    l.section(tr("Provider"));
+    l.pick(
+        tr("Provider"),
+        tr("Nothing is sent until a provider is chosen"),
+        &[
+            (tr("Off"), cfg.provider == smooth_core::assistant::Provider::Off, Rc::new(|c| c.assistant.provider = smooth_core::assistant::Provider::Off)),
+            (tr("OpenAI-compatible"), cfg.provider == smooth_core::assistant::Provider::OpenAi, Rc::new(|c| c.assistant.provider = smooth_core::assistant::Provider::OpenAi)),
+            (tr("Anthropic"), cfg.provider == smooth_core::assistant::Provider::Anthropic, Rc::new(|c| c.assistant.provider = smooth_core::assistant::Provider::Anthropic)),
+        ],
+    );
+    l.field(tr("Model"), tr("Name known by the provider"), Field::AssistantModel, &cfg.model);
+    l.field(tr("Endpoint"), tr("HTTPS endpoint; used only when sending a request"), Field::AssistantEndpoint, &cfg.endpoint);
+    l.toggle(tr("Voice"), tr("Listening and speaking are opt-in and start only when requested"), cfg.voice, |c| c.assistant.voice ^= true);
 }
 
 fn quick(l: &mut List) {
