@@ -2,11 +2,11 @@
 use crate::state::*;
 use crate::ui::*;
 use smooth_core::i18n::tr;
-use smooth_core::{rect, Rect};
+use smooth_core::rect;
 
 pub const W: f32 = 440.0;
 
-pub fn size(st: &State, ctx: Ctx) -> (f32, f32) {
+pub fn size(_st: &State, ctx: Ctx) -> (f32, f32) {
     let h = if ctx.h > 700.0 { 520.0 } else { (ctx.h - 40.0).max(320.0) };
     (W.min(ctx.w - 24.0), h)
 }
@@ -24,7 +24,7 @@ pub fn draw(ui: &mut Ui) {
         true => tr("Ready · voice opt-in"),
         false => tr("Ready"),
     };
-    ui.text(&status, rect(a.x, a.bottom() - 76.0, a.w, 18.0), 11.5, 400, c.dim);
+    ui.text(status, rect(a.x, a.bottom() - 76.0, a.w, 18.0), 11.5, 400, c.dim);
 
     let field = rect(a.x, a.bottom() - 48.0, a.w - 46.0, 36.0);
     ui.field(field, Field::Assistant, tr("Ask Lumidedive…"), Some(g::ASSISTANT), 13.0);
