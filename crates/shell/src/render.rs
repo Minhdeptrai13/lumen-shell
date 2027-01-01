@@ -872,25 +872,35 @@ fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], open: Option<&What>, screen: 
     let sh = &gfx.shared;
     let mut ctx = Ctx { apps: 10, monitor: 1, w: screen.0, h: screen.1 };
     let edge = st.cfg.bar.edge;
+    let assistant_layer = open == Some(&What::Assistant) || list.first() == Some(&What::Assistant);
     let (mut all, mut beside) = (vec![], None);
     let (w, h) = match list.first() {
         None => {
             let panel = open.map(|w| Panel { what: w.clone(), monitor: ctx.monitor, from: source(st, sh, ctx, w) });
             all = overlay::arrange(st, sh, &mut ctx, panel.as_ref(), None);
             beside = panel.map(|p| (overlay::place_of(st, sh, ctx, &p, None), p.what));
-            let far = all.iter().map(|a| a.1).chain(beside.iter().map(|b| b.0)).map(|r| edge.seat(screen, r).far()).fold(90.0, f32::max);
-            edge.turn((edge.turn(screen).0, far + 40.0))
+            if open == Some(&What::Assistant) {
+                edge.turn(screen)
+            } else {
+                let far = all.iter().map(|a| a.1).chain(beside.iter().map(|b| b.0)).map(|r| edge.seat(screen, r).far()).fold(90.0, f32::max);
+                edge.turn((edge.turn(screen).0, far + 40.0))
+            }
         }
         Some(x) => {
             let s = views::size(st, sh, ctx, x);
-            (s.0 + 80.0, s.1 + 80.0)
+            if *x == What::Assistant {
+                s
+            } else {
+                (s.0 + 80.0, s.1 + 80.0)
+            }
         }
     };
     let (pw, ph) = ((w * scale) as u32, (h * scale) as u32);
     let px = gfx.offscreen(pw, ph, scale, |p| {
         match st.desktops.get(&ctx.monitor) {
-            Some(b) => p.image(b, p.area(), 0.0, 1.0),
-            None => p.fill_gradient(p.area(), 0.0, &[(0.0, rgb(0x3a4a7a)), (1.0, rgb(0xb0688c))], true),
+            Some(b) if !assistant_layer => p.image(b, p.area(), 0.0, 1.0),
+            None if !assistant_layer => p.fill_gradient(p.area(), 0.0, &[(0.0, rgb(0x3a4a7a)), (1.0, rgb(0xb0688c))], true),
+            _ => {}
         }
         match list.first() {
             None => {
@@ -910,19 +920,31 @@ fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], open: Option<&What>, screen: 
                 for (i, r) in &all {
                     let (r, what) = (r.offset(cut.0 + sunk.0, cut.1 + sunk.1), What::Island(*i));
                     if !whole || edge.turn((r.w, r.h)).1 > views::bar::PILL_H {
-                        glass(p, st, r, views::radius(st, &what, (r.w, r.h)));
+                        let radius = views::radius(st, &what, (r.w, r.h));
+                        if *i == Island::Pill && r.y <= 0.5 && !edge.upright() {
+                            // Let the top of the notch run into the display edge:
+                            // move only its glass shape upward so its top corners
+                            // are clipped square while the content stays in place.
+                            glass(p, st, rect(r.x, r.y - radius, r.w, r.h + radius), radius);
+                        } else {
+                            glass(p, st, r, radius);
+                        }
                     }
                     view(p, st, ctx, &what, r, 0.0);
                 }
                 if let Some((r, what)) = &beside {
                     let r = r.offset(cut.0, cut.1);
-                    glass(p, st, r, views::radius(st, what, (r.w, r.h)));
+                    if *what != What::Assistant {
+                        glass(p, st, r, views::radius(st, what, (r.w, r.h)));
+                    }
                     view(p, st, ctx, what, r, scroll);
                 }
             }
             Some(x) => {
-                let r = rect(40.0, 40.0, w - 80.0, h - 80.0);
-                glass(p, st, r, views::radius(st, x, (r.w, r.h)));
+                let r = if *x == What::Assistant { rect(0.0, 0.0, w, h) } else { rect(40.0, 40.0, w - 80.0, h - 80.0) };
+                if *x != What::Assistant {
+                    glass(p, st, r, views::radius(st, x, (r.w, r.h)));
+                }
                 view(p, st, ctx, x, r, scroll);
                 if let Some(f) = st.start_folder().filter(|_| *x == What::Start) {
                     let sheet = What::StartFolder(f.id);

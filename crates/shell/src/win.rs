@@ -52,7 +52,7 @@ pub enum Ev {
     Move(isize, i32, i32),
     Leave(isize),
     Press(isize, Button, i32, i32),
-    Double(isize, i32, i32),
+    Double(i32, i32),
     Release(isize, Button, i32, i32),
     /// The mouse was taken away in the middle of a drag.
     Lost,
@@ -236,10 +236,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
             }
             WM_LBUTTONDBLCLK => {
                 let (sx, sy) = screen(x, y);
-                // Preserve the ordinary second press for controls; the additional event only
-                // opens Lumidedive when that press was on empty space.
                 push(Ev::Press(me, Button::Left, sx, sy));
-                push(Ev::Double(me, sx, sy));
             }
             WM_RBUTTONDOWN => {
                 let (sx, sy) = screen(x, y);
@@ -388,6 +385,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                 }
                 return DefWindowProcW(h, m, w, l);
             }
+            DOUBLE_CLICK => push(Ev::Double(w.0 as u32 as i32, l.0 as i32)),
             // ABN_POSCHANGED (1): Explorer recalculated the work area; check our strip.
             // ABN_FULLSCREENAPP (2) and friends: look at the windows again.
             STRIP if w.0 == 1 => push(Ev::Strip),
@@ -403,6 +401,48 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
 
 pub const CLASS: PCWSTR = w!("LumenShell");
 const HOST: PCWSTR = w!("LumenShellHost");
+const DOUBLE_CLICK: u32 = WM_APP + 3;
+static DOUBLE_HOST: AtomicIsize = AtomicIsize::new(0);
+
+thread_local! {
+    static LAST_CLICK: RefCell<Option<(u32, i32, i32)>> = const { RefCell::new(None) };
+}
+
+unsafe extern "system" fn double_mouse(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
+    unsafe {
+        if code == HC_ACTION as i32 && w.0 as u32 == WM_LBUTTONDOWN {
+            let event = &*(l.0 as *const MSLLHOOKSTRUCT);
+            let (x, y, now) = (event.pt.x, event.pt.y, event.time);
+            let previous = LAST_CLICK.with_borrow_mut(|last| {
+                let old = *last;
+                *last = Some((now, x, y));
+                old
+            });
+            if let Some((then, px, py)) = previous {
+                let dx = (x - px).abs();
+                let dy = (y - py).abs();
+                if now.wrapping_sub(then) <= GetDoubleClickTime() && dx <= GetSystemMetrics(SM_CXDOUBLECLK) / 2 && dy <= GetSystemMetrics(SM_CYDOUBLECLK) / 2 {
+                    let host = DOUBLE_HOST.load(Ordering::Relaxed);
+                    if host != 0 {
+                        let _ = PostMessageW(Some(hwnd(host)), DOUBLE_CLICK, WPARAM(x as u32 as usize), LPARAM(y as isize));
+                    }
+                    LAST_CLICK.with_borrow_mut(|last| *last = None);
+                }
+            }
+        }
+        CallNextHookEx(None, code, w, l)
+    }
+}
+
+fn listen_double(host: isize) {
+    DOUBLE_HOST.store(host, Ordering::Relaxed);
+    smooth_platform::util::thread("Lumidedive double-click", || unsafe {
+        let Ok(hook) = SetWindowsHookExW(WH_MOUSE_LL, Some(double_mouse), None, 0) else { return };
+        let mut msg = MSG::default();
+        while GetMessageW(&mut msg, None, 0, 0).0 > 0 {}
+        let _ = UnhookWindowsHookEx(hook);
+    });
+}
 /// GUID_ENERGY_SAVER_STATUS of winnt.h: off, on, or on and strict.
 const ENERGY_SAVER: GUID = GUID::from_u128(0x550e8400_e29b_41d4_a716_446655440000);
 
@@ -511,6 +551,7 @@ pub fn host() -> Result<isize> {
             let _ = ChangeWindowMessageFilterEx(h, m, MSGFLT_ALLOW, None);
         }
         smooth_platform::clipboard::watch(id(h));
+        listen_double(id(h));
         Ok(id(h))
     }
 }

@@ -60,6 +60,8 @@ pub enum What {
     Settings(Page),
     /// The compact, expanded Dynamic Island controls.
     Dynamic,
+    /// Lumidedive's separate compact status island, opened by Alt+A.
+    AssistantIsland,
     Assistant,
     Terminal,
     Welcome(u8),
@@ -74,6 +76,13 @@ pub enum Quick {
     Vpn,
     Sound,
     Power,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum TerminalShell {
+    Cmd,
+    #[default]
+    PowerShell,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -366,7 +375,7 @@ pub enum Act {
     Field(Field),
     Submit(Field),
     AssistantCheck,
-    AssistantPrompt(String),
+    TerminalShell(TerminalShell),
     AssistantObserve,
     AssistantConfirmObserve,
     Slide(Slide),
@@ -830,9 +839,14 @@ pub struct State {
     pub assistant_messages: Vec<String>,
     pub assistant_reply: Option<String>,
     pub assistant_busy: bool,
+    /// Alt+A arms one global double-click to open the separate chat surface.
+    pub assistant_armed: bool,
+    /// The desktop point around which Lumidedive's bubble is placed.
+    pub assistant_at: (f32, f32),
     pub assistant_screenshot_confirm: bool,
     pub terminal_output: String,
     pub terminal_cwd: String,
+    pub terminal_shell: TerminalShell,
     pub terminal_busy: bool,
     /// Models fetched from Kilo Gateway. The boolean marks models advertised as free.
     pub assistant_models: Vec<(String, bool)>,
@@ -1019,9 +1033,12 @@ impl State {
             assistant_messages: vec![],
             assistant_reply: None,
             assistant_busy: false,
+            assistant_armed: false,
+            assistant_at: (0.0, 0.0),
             assistant_screenshot_confirm: false,
             terminal_output: String::new(),
             terminal_cwd: std::env::current_dir().unwrap_or_default().to_string_lossy().into_owned(),
+            terminal_shell: TerminalShell::default(),
             terminal_busy: false,
             assistant_models: vec![],
             assistant_models_loading: false,

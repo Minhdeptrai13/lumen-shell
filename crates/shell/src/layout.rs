@@ -103,7 +103,8 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
             _ => rest,
         };
         // Panels grow away from the edge.
-        (p.kind, edge.place((ctx.w, ctx.h), Seat { at: p.x, len: p.w, off: margin + (bar::PILL_H - rest) / 2.0, deep }))
+        let off = if p.kind == Island::Pill && edge == Edge::Top { 0.0 } else { margin + (bar::PILL_H - rest) / 2.0 };
+        (p.kind, edge.place((ctx.w, ctx.h), Seat { at: p.x, len: p.w, off, deep }))
     };
     let mut out: Vec<_> = placed.into_iter().map(place).collect();
     if !detached && edge.upright() && !st.pill_away(ctx.monitor) {
@@ -790,8 +791,11 @@ mod tests {
                 let seat = |r: Rect| edge.seat((ctx.w, ctx.h), r);
                 let pill = seat(v.iter().find(|i| i.0 == Island::Pill).unwrap().1);
                 let last = edge.turn((ctx.w, ctx.h)).0 - seat(v[v.len() - 1].1).end();
-                assert_eq!((pill.off, seat(v[0].1).at, last), (distance, distance, distance), "{edge:?}");
-                assert_eq!(strip(&st) - pill.far(), 4.0, "the windows end just above it");
+                let pill_off = if edge == Edge::Top { 0.0 } else { distance };
+                assert_eq!(pill.off, pill_off, "{edge:?}");
+                assert_eq!((seat(v[0].1).at, last), (distance, distance), "{edge:?}");
+                let window_gap = if edge == Edge::Top { distance + 4.0 } else { 4.0 };
+                assert_eq!(strip(&st) - pill.far(), window_gap, "the windows end just above it");
             }
         }
     }

@@ -1114,8 +1114,8 @@ impl Default for General {
             language: crate::i18n::AUTO.into(),
             name: String::new(),
             size: 100.0,
-            // Do not change the Windows taskbar until the user explicitly enables this setting.
-            replace_taskbar: false,
+            // Lumen Shell is the taskbar by default; users can opt back into Windows' taskbar in Settings.
+            replace_taskbar: true,
             win_key: true,
             alt_tab: true,
             media_keys: true,
@@ -1533,8 +1533,8 @@ impl Config {
 mod tests {
     use super::*;
     #[test]
-    fn taskbar_replacement_is_off_by_default() {
-        assert!(!Config::default().general.replace_taskbar);
+    fn lumen_replaces_the_windows_taskbar_by_default() {
+        assert!(Config::default().general.replace_taskbar);
     }
     #[test]
     fn assistant_free_defaults_and_has_no_secret_in_config() {

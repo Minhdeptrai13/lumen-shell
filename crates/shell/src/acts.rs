@@ -37,6 +37,7 @@ fn base64(bytes: &[u8]) -> String {
     out
 }
 
+#[cfg(test)]
 fn run_terminal(cwd: &str, command: &str) -> (String, String) {
     use std::os::windows::process::CommandExt;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -80,6 +81,71 @@ fn run_terminal(cwd: &str, command: &str) -> (String, String) {
         }
         Err(error) => (cwd.to_string(), format!("Could not start PowerShell: {error}\n")),
     }
+}
+
+fn run_terminal_stream(cwd: &str, command: &str, shell: TerminalShell, link: jobs::Link) -> String {
+    use std::io::{BufRead, BufReader};
+    use std::os::windows::process::CommandExt;
+    use std::process::Stdio;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+    let (program, args) = match shell {
+        TerminalShell::PowerShell => {
+            let escaped_cwd = cwd.replace('\'', "''");
+            let script = format!(
+                "$OutputEncoding=[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false)\nSet-Location -LiteralPath '{escaped_cwd}'\n{command}\nWrite-Output \"`n__LUMEN_CWD__=$((Get-Location).Path)\"\n"
+            );
+            let encoded = base64(&script.encode_utf16().flat_map(u16::to_le_bytes).collect::<Vec<_>>());
+            (util::system(r"WindowsPowerShell\v1.0\powershell.exe"), vec!["-NoLogo".to_string(), "-NoProfile".into(), "-NonInteractive".into(), "-EncodedCommand".into(), encoded])
+        }
+        TerminalShell::Cmd => {
+            let script = format!("chcp 65001 >nul & cd /d \"{cwd}\" & {command} & echo __LUMEN_CWD__=%CD%");
+            (util::system("cmd.exe"), vec!["/D".into(), "/S".into(), "/C".into(), script])
+        }
+    };
+    let child = std::process::Command::new(program).args(args).creation_flags(CREATE_NO_WINDOW).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn();
+    let mut child = match child {
+        Ok(child) => child,
+        Err(error) => {
+            link.send(jobs::Msg::TerminalChunk(format!("Could not start {shell:?}: {error}\n")));
+            return cwd.to_string();
+        }
+    };
+
+    let err_link = link.clone();
+    let stderr = child.stderr.take().map(|stderr| {
+        std::thread::spawn(move || {
+            for line in BufReader::new(stderr).lines() {
+                match line {
+                    Ok(line) => err_link.send(jobs::Msg::TerminalChunk(format!("{line}\n"))),
+                    Err(error) => err_link.send(jobs::Msg::TerminalChunk(format!("Shell stderr: {error}\n"))),
+                }
+            }
+        })
+    });
+
+    let mut next_cwd = cwd.to_string();
+    if let Some(stdout) = child.stdout.take() {
+        for line in BufReader::new(stdout).lines() {
+            match line {
+                Ok(line) if line.starts_with("__LUMEN_CWD__=") => {
+                    let path = line["__LUMEN_CWD__=".len()..].trim();
+                    if !path.is_empty() {
+                        next_cwd = path.to_string();
+                    }
+                }
+                Ok(line) => link.send(jobs::Msg::TerminalChunk(format!("{line}\n"))),
+                Err(error) => link.send(jobs::Msg::TerminalChunk(format!("Shell stdout: {error}\n"))),
+            }
+        }
+    }
+    if let Err(error) = child.wait() {
+        link.send(jobs::Msg::TerminalChunk(format!("Could not wait for shell: {error}\n")));
+    }
+    if let Some(stderr) = stderr {
+        let _ = stderr.join();
+    }
+    next_cwd
 }
 
 /// Where an action was started.
@@ -702,10 +768,9 @@ impl App {
             Act::Field(f) => self.set_field(Some(f)),
             Act::Submit(f) => self.submit(f),
             Act::AssistantCheck => self.check_assistant(),
-            Act::AssistantPrompt(prompt) => {
-                self.st.drafts.insert(Field::Assistant, TextBox::new(&prompt));
-                self.set_field(Some(Field::Assistant));
-                self.dirty |= topic::EDIT | topic::VIEW;
+            Act::TerminalShell(shell) => {
+                self.st.terminal_shell = shell;
+                self.dirty |= topic::VIEW;
             }
             Act::AssistantObserve => {
                 self.st.assistant_screenshot_confirm = !self.st.assistant_screenshot_confirm;
@@ -1246,10 +1311,11 @@ impl App {
                 self.st.terminal_busy = true;
                 self.dirty |= topic::EDIT | topic::VIEW;
                 let cwd = self.st.terminal_cwd.clone();
+                let shell = self.st.terminal_shell;
                 let link = self.link.clone();
                 std::thread::spawn(move || {
-                    let (cwd, output) = run_terminal(&cwd, &text);
-                    link.send(crate::jobs::Msg::TerminalOutput(cwd, output));
+                    let next_cwd = run_terminal_stream(&cwd, &text, shell, link.clone());
+                    link.send(crate::jobs::Msg::TerminalOutput(next_cwd, String::new()));
                 });
             }
             Field::AssistantKey => {
@@ -1409,7 +1475,8 @@ impl App {
 
 #[cfg(test)]
 mod terminal_tests {
-    use super::run_terminal;
+    use super::{run_terminal, run_terminal_stream};
+    use crate::state::TerminalShell;
 
     #[test]
     fn embedded_terminal_runs_a_command_and_keeps_its_directory() {
@@ -1417,5 +1484,40 @@ mod terminal_tests {
         let (next, output) = run_terminal(&cwd, "Write-Output 'embedded terminal works'; Set-Location ..");
         assert!(output.contains("embedded terminal works"), "{output:?}");
         assert_eq!(std::path::Path::new(&next), std::path::Path::new(&cwd).parent().unwrap());
+    }
+
+    #[test]
+    fn embedded_terminal_streams_output_before_the_command_finishes() {
+        let cwd = std::env::current_dir().unwrap().to_string_lossy().into_owned();
+        let (link, rx) = crate::jobs::Link::new(0);
+        let worker =
+            std::thread::spawn(move || run_terminal_stream(&cwd, "Write-Output 'first log line'; Start-Sleep -Milliseconds 350; Write-Output 'second log line'", TerminalShell::PowerShell, link));
+        let mut received = String::new();
+        while !received.contains("first log line") {
+            if let crate::jobs::Msg::TerminalChunk(line) = rx.recv_timeout(std::time::Duration::from_secs(5)).unwrap() {
+                received.push_str(&line);
+            }
+        }
+        assert!(!worker.is_finished(), "the first line should arrive before the command finishes");
+        while !received.contains("second log line") {
+            if let crate::jobs::Msg::TerminalChunk(line) = rx.recv_timeout(std::time::Duration::from_secs(5)).unwrap() {
+                received.push_str(&line);
+            }
+        }
+        worker.join().unwrap();
+    }
+
+    #[test]
+    fn embedded_terminal_can_run_cmd() {
+        let cwd = std::env::current_dir().unwrap().to_string_lossy().into_owned();
+        let (link, rx) = crate::jobs::Link::new(0);
+        let worker = std::thread::spawn(move || run_terminal_stream(&cwd, "echo CMD runner works", TerminalShell::Cmd, link));
+        let mut output = String::new();
+        while !output.contains("CMD runner works") {
+            if let crate::jobs::Msg::TerminalChunk(line) = rx.recv_timeout(std::time::Duration::from_secs(5)).unwrap() {
+                output.push_str(&line);
+            }
+        }
+        worker.join().unwrap();
     }
 }

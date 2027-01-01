@@ -35,6 +35,8 @@ pub enum Backdrop {
     /// The wallpaper, blurred once. Placed at the origin of the overlay.
     Wallpaper(CompositionBrush),
     Solid,
+    /// Fully transparent, for a screen-sized interaction layer.
+    Clear,
 }
 
 pub struct GlassStyle {
@@ -234,6 +236,7 @@ impl Glass {
             }
             Backdrop::Wallpaper(b) => self.backdrop.SetBrush(b)?,
             Backdrop::Solid => self.backdrop.SetBrush(&c.CreateColorBrushWithColor(ui_color(p.solid))?)?,
+            Backdrop::Clear => self.backdrop.SetBrush(&c.CreateColorBrushWithColor(windows::UI::Color { A: 0, R: 0, G: 0, B: 0 })?)?,
         }
         if let Some(f) = &*self.frost.borrow() {
             let live = matches!(s.backdrop, Backdrop::Live);
@@ -259,15 +262,18 @@ impl Glass {
         let tint = c.CreateLinearGradientBrush()?;
         tint.SetStartPoint(Vector2 { X: 0.0, Y: 0.0 })?;
         tint.SetEndPoint(Vector2 { X: 0.0, Y: 1.0 })?;
-        tint.ColorStops()?.Append(&c.CreateColorGradientStopWithOffsetAndColor(0.0, ui_color(p.tint.0))?)?;
-        tint.ColorStops()?.Append(&c.CreateColorGradientStopWithOffsetAndColor(1.0, ui_color(p.tint.1))?)?;
+        let transparent = matches!(s.backdrop, Backdrop::Clear);
+        let (top, bottom) = if transparent { (p.tint.0.alpha(0.0), p.tint.1.alpha(0.0)) } else { p.tint };
+        tint.ColorStops()?.Append(&c.CreateColorGradientStopWithOffsetAndColor(0.0, ui_color(top))?)?;
+        tint.ColorStops()?.Append(&c.CreateColorGradientStopWithOffsetAndColor(1.0, ui_color(bottom))?)?;
         self.tint.SetBrush(&tint)?;
 
         let rim = c.CreateLinearGradientBrush()?;
         rim.SetStartPoint(Vector2 { X: 0.0, Y: 0.0 })?;
         rim.SetEndPoint(Vector2 { X: 0.0, Y: 1.0 })?;
-        rim.ColorStops()?.Append(&c.CreateColorGradientStopWithOffsetAndColor(0.0, ui_color(p.rim.0))?)?;
-        rim.ColorStops()?.Append(&c.CreateColorGradientStopWithOffsetAndColor(1.0, ui_color(p.rim.1))?)?;
+        let (top, bottom) = if transparent { (p.rim.0.alpha(0.0), p.rim.1.alpha(0.0)) } else { p.rim };
+        rim.ColorStops()?.Append(&c.CreateColorGradientStopWithOffsetAndColor(0.0, ui_color(top))?)?;
+        rim.ColorStops()?.Append(&c.CreateColorGradientStopWithOffsetAndColor(1.0, ui_color(bottom))?)?;
         let line = self.rim.Shapes()?.GetAt(0)?.cast::<CompositionSpriteShape>()?;
         line.SetStrokeBrush(&rim)?;
         line.SetStrokeThickness(if p.edge.is_some() { 2.0 } else { 1.0 })?;

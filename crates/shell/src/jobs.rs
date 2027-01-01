@@ -140,6 +140,7 @@ pub enum Msg {
     AssistantCheck(Result<(), String>),
     AssistantChunk(String),
     AssistantAnswer(Result<String, String>),
+    TerminalChunk(String),
     TerminalOutput(String, String),
     /// Settings from such a file; `None` if there are none in it.
     Loaded(Option<Box<Config>>),

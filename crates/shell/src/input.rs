@@ -147,7 +147,7 @@ impl App {
                 }
             }
             Ev::Press(h, b, x, y) => self.press(h, b, x, y),
-            Ev::Double(h, x, y) => self.double_click(h, x, y),
+            Ev::Double(x, y) => self.double_click(x, y),
             Ev::Release(h, b, x, y) => self.release(h, b, x, y),
             // Letting go ourselves also reports this, perhaps after the next press.
             Ev::Lost if !win::captured() => self.let_go(),
@@ -647,6 +647,10 @@ impl App {
         self.end_peek();
         self.show_focus(None);
         let hit = self.screens[n].hit(&self.st, x, y);
+        if self.panel() == Some(&What::Assistant) && button == Button::Left && !matches!(hit, Some((Slot::Pop, Some(_)))) {
+            self.close(false);
+            return;
+        }
         if let Some(menu) = self.shown.menu.as_ref().filter(|_| !matches!(hit, Some((Slot::Menu, _)))) {
             let open = match &menu.what {
                 What::Menu(Menu::App(id)) => Some(id.as_str()),
@@ -763,14 +767,16 @@ impl App {
         };
     }
 
-    fn double_click(&mut self, h: isize, sx: i32, sy: i32) {
-        let Some(n) = self.index(h) else { return };
-        if matches!(self.grab, Grab::None) && self.shown.menu.is_none() {
-            let (x, y) = self.screens[n].desktop_point(sx, sy);
-            if self.screens[n].hit(&self.st, x, y).is_none_or(|(_, place)| place.is_none()) {
-                self.open(What::Assistant, Some(self.screens[n].m.id), Some(rect(x, y, 1.0, 1.0)));
-            }
+    fn double_click(&mut self, sx: i32, sy: i32) {
+        // The global hook is intentionally dormant unless Alt+A has opened the
+        // assistant island. Ordinary double-clicks should remain ordinary.
+        if !self.st.assistant_armed {
+            return;
         }
+        let Some(n) = self.screens.iter().position(|s| sx >= s.m.x && sx < s.m.x + s.m.w && sy >= s.m.y && sy < s.m.y + s.m.h) else { return };
+        let (x, y) = self.screens[n].desktop_point(sx, sy);
+        self.st.assistant_armed = false;
+        self.open(What::Assistant, Some(self.screens[n].m.id), Some(rect(x, y, 1.0, 1.0)));
     }
     /// What was pressed gives way and lights up at that point; `None` when it is let go.
     fn feel(&mut self, n: usize, slot: Slot, place: Place, at: Option<(f32, f32)>) {
@@ -1819,7 +1825,17 @@ impl App {
                 }
             }
             Key::Search => toggle(self, What::Start, false),
-            Key::Assistant | Key::Desktop => toggle(self, What::Assistant, false),
+            // Alt+A opens the Dynamic Island's assistant status, never the chat input.
+            // The chat is deliberately reserved for the global double-click gesture.
+            Key::Assistant => {
+                let closing = self.panel() == Some(&What::AssistantIsland);
+                self.st.assistant_armed = !closing;
+                toggle(self, What::AssistantIsland, false);
+            }
+            Key::Desktop => {
+                self.st.assistant_armed = false;
+                toggle(self, What::Assistant, false);
+            }
             Key::Clips => toggle(self, What::Clips, false),
             Key::Sound => toggle(self, What::Quick(Quick::Sound), false),
             Key::Quick => toggle(self, What::Quick(Quick::Main), false),

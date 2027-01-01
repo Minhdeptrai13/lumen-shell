@@ -97,8 +97,9 @@ pub fn place_of(st: &State, sh: &Shared, ctx: Ctx, p: &Panel, apps: Option<Rect>
     let s = views::size(st, sh, ctx, &p.what);
     match &p.what {
         What::Settings(_) => layout::aside(ctx, s, st.settings_at).0,
-        What::Dynamic => rect((ctx.w - s.0) / 2.0, 52.0, s.0, s.1),
-        What::Assistant => layout::at(st, ctx, p.from.x, p.from.y, s),
+        What::Dynamic => rect((ctx.w - s.0) / 2.0, 0.0, s.0, s.1),
+        What::AssistantIsland => rect((ctx.w - s.0) / 2.0, 0.0, s.0, s.1),
+        What::Assistant => rect(0.0, 0.0, ctx.w, ctx.h),
         What::Switcher if st.cfg.switcher.place == SwitcherAt::Bar => {
             let (edge, screen) = (st.cfg.bar.edge, (ctx.w, ctx.h));
             let middle = Seat { at: edge.turn(screen).0 / 2.0, ..Default::default() };
@@ -1040,8 +1041,18 @@ impl Overlay {
             v.push((r.x as i32, r.y as i32, r.right() as i32, r.bottom() as i32, 0));
         }
         for s in self.bar.iter().filter(|b| self.side.shows(b.0)).map(|b| &b.1).chain([&self.pop, &self.sheet, &self.note, &self.menu].into_iter().flatten()) {
-            let r = px(s.rect, k);
-            v.push((r.x as i32, r.y as i32, r.right() as i32, r.bottom() as i32, (views::radius(st, &s.what, (s.rect.w, s.rect.h)) * k) as i32));
+            // Lumidedive paints on a transparent screen layer. Only its input
+            // card and explicit quick-action buttons intercept desktop clicks.
+            if s.what == What::Assistant {
+                for region in crate::views::assistant::hit_regions(st, (self.ctx.w, self.ctx.h)) {
+                    let r = px(region, k);
+                    v.push((r.x as i32, r.y as i32, r.right() as i32, r.bottom() as i32, (16.0 * k) as i32));
+                }
+            } else {
+                let r = px(s.rect, k);
+                let radius = views::radius(st, &s.what, (s.rect.w, s.rect.h));
+                v.push((r.x as i32, r.y as i32, r.right() as i32, r.bottom() as i32, (radius * k) as i32));
+            }
         }
         if v != self.region {
             let bounds = smooth_core::layout::input_bounds(&v, self.m.w, self.m.h);
@@ -1639,14 +1650,14 @@ mod tests {
         }
     }
     #[test]
-    fn lumidedive_is_a_bubble_at_its_invocation_point() {
+    fn lumidedive_uses_a_screen_layer_for_its_invocation_bubble_and_edge_light() {
         let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None };
         let st = State::new(Default::default(), look);
         let sh = Gfx::fonts().unwrap();
         let ctx = Ctx { apps: 0, monitor: 0, w: 1280.0, h: 720.0 };
         let panel = Panel { what: What::Assistant, monitor: 0, from: rect(700.0, 330.0, 1.0, 1.0) };
         let bubble = place_of(&st, &sh, ctx, &panel, None);
-        assert!(bubble.contains(700.0, 330.0), "{bubble:?}");
+        assert_eq!(bubble, rect(0.0, 0.0, ctx.w, ctx.h));
         assert!(!in_the_middle(&What::Assistant));
     }
     #[test]

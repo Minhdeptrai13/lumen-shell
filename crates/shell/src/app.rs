@@ -1999,6 +1999,18 @@ impl App {
                     self.dirty |= topic::VIEW;
                 }
             }
+            Msg::TerminalChunk(chunk) => {
+                self.st.terminal_output.push_str(&chunk);
+                if self.st.terminal_output.len() > 24_000 {
+                    let cut = self.st.terminal_output.len() - 24_000;
+                    let mut boundary = cut;
+                    while !self.st.terminal_output.is_char_boundary(boundary) {
+                        boundary += 1;
+                    }
+                    self.st.terminal_output.drain(..boundary);
+                }
+                self.dirty |= topic::VIEW;
+            }
             Msg::TerminalOutput(cwd, output) => {
                 self.st.terminal_busy = false;
                 if !cwd.is_empty() {
@@ -2769,6 +2781,9 @@ impl App {
             let button = bar.page.out.spots.iter().find(|b| matches!(&b.act, Act::Toggle(w) if w == target));
             Some(button.map_or(bar.rect, |b| b.r.offset(bar.rect.x, bar.rect.y)))
         });
+        if what == What::Assistant {
+            self.st.assistant_at = from.map_or((self.screen(monitor).map_or(0.0, |s| s.m.w as f32 / 2.0), 80.0), |r| r.center_point());
+        }
         let fresh = self.panel() != Some(&what);
         let was = std::mem::take(&mut self.soft);
         self.shown.panel = Some(Panel { what: what.clone(), monitor, from: from.unwrap_or(rect(0.0, 0.0, 0.0, 0.0)) });
