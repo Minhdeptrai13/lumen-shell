@@ -67,8 +67,8 @@ pub fn parse_response(provider: Provider, body: &str) -> Option<String> {
         Provider::Anthropic => serde_json::from_str::<AnthropicResponse>(body).ok().map(|r| {
             r.content
                 .into_iter()
-                .filter_map(|c| match c {
-                    AnthropicContent::Text { text } => Some(text),
+                .map(|c| match c {
+                    AnthropicContent::Text { text } => text,
                 })
                 .collect::<Vec<_>>()
                 .join("\n")
