@@ -1,36 +1,44 @@
-//! A compact, text-first Lumidedive bubble with a Siri-inspired orb.
+//! A text-first Lumidedive notch with a flowing Siri-like colour band.
 use crate::state::*;
 use crate::ui::*;
 use smooth_core::color::rgb;
 use smooth_core::i18n::tr;
 use smooth_core::rect;
 
-const W: f32 = 720.0;
+const W: f32 = 520.0;
 
 pub fn size(st: &State, ctx: Ctx) -> (f32, f32) {
-    let h: f32 = if st.assistant_reply.is_some() { 310.0 } else { 174.0 };
-    (W.min(ctx.w - 32.0), h.min(ctx.h - 32.0))
+    let h: f32 = if st.assistant_reply.is_some() { 290.0 } else { 158.0 };
+    (W.min(ctx.w - 24.0), h.min(ctx.h - 12.0))
+}
+
+fn flow(phase: f32) -> Vec<(f32, smooth_core::color::Color)> {
+    let colours = [rgb(0x36e4e4), rgb(0x3988ff), rgb(0x8a5cff), rgb(0xf05fcf), rgb(0xff9870)];
+    let mut stops: Vec<_> = colours.iter().enumerate().map(|(i, colour)| (((i as f32 / colours.len() as f32) + phase).fract(), colour.alpha(0.96))).collect();
+    stops.sort_by(|a, b| a.0.total_cmp(&b.0));
+    stops
 }
 
 pub fn draw(ui: &mut Ui) {
     let c = ui.c;
-    let mut a = ui.p.area().inset(20.0, 16.0);
-    let top = a.cut_top(58.0);
-    let orb = rect(top.x + 2.0, top.cy() - 20.0, 40.0, 40.0);
+    let mut a = ui.p.area().inset(16.0, 10.0);
+    let top = a.cut_top(42.0);
+    let time = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |t| t.as_secs_f32());
+    let phase = (time * if ui.st.assistant_busy { 0.30 } else { 0.12 }).fract();
 
-    // Soft multicolour glow, kept still while idle.
-    ui.p.circle(orb.cx(), orb.cy(), 25.0, rgb(0x8a5cff).alpha(0.18));
-    ui.p.circle(orb.cx() - 6.0, orb.cy() + 2.0, 14.0, rgb(0x45d9ff).alpha(0.88));
-    ui.p.circle(orb.cx() + 5.0, orb.cy() - 3.0, 14.0, rgb(0xe879ff).alpha(0.84));
-    ui.p.circle(orb.cx(), orb.cy() + 5.0, 10.0, rgb(0x6086ff).alpha(0.92));
-
-    let close = rect(a.right() - 32.0, top.y + 6.0, 30.0, 30.0);
+    // A wide, horizontal notch replaces the round orb. Its colour band flows
+    // continuously; it speeds up while the provider is working.
+    let notch = rect(top.x, top.y + 1.0, top.w, 38.0);
+    ui.p.fill(notch, 18.0, rgb(0x111219).alpha(0.98));
+    let band = rect(notch.x + 16.0, notch.y + 5.0, 72.0, 4.0);
+    ui.p.fill_gradient(band, 2.0, &flow(phase), true);
+    let close = rect(a.right() - 32.0, top.y + 5.0, 28.0, 28.0);
     ui.icon_button(close, g::CLOSE, tr("Close"), Act::Close);
-    ui.text(tr("Lumidedive"), rect(orb.right() + 12.0, top.y + 1.0, a.w - 100.0, 24.0), 16.0, 650, c.text);
+    ui.text(tr("Lumidedive"), rect(notch.x + 102.0, top.y - 1.0, a.w - 154.0, 23.0), 15.0, 650, c.text);
     let status = if ui.st.assistant_busy { tr("Thinking") } else { tr("Ready") };
-    ui.text(status, rect(orb.right() + 12.0, top.y + 27.0, a.w - 100.0, 18.0), 11.5, 400, c.dim);
+    ui.text(status, rect(notch.x + 102.0, top.y + 19.0, a.w - 154.0, 17.0), 11.0, 400, c.dim);
 
-    let field_y = top.bottom() + 2.0;
+    let field_y = top.bottom() + 4.0;
     let field = rect(a.x, field_y, a.w - 48.0, 42.0);
     ui.field(field, Field::Assistant, tr("Ask Lumidedive…"), Some(g::ASSISTANT), 14.0);
     ui.icon_button(rect(a.right() - 42.0, field.y, 42.0, 42.0), g::PLAY, tr("Send"), Act::Submit(Field::Assistant));
@@ -40,7 +48,7 @@ pub fn draw(ui: &mut Ui) {
     ui.button(rect(a.x + 120.0, chip_y, 96.0, 28.0), None, tr("Search"), Kind::Quiet, Act::AssistantPrompt("Tìm kiếm: ".into()));
 
     if let Some(reply) = &ui.st.assistant_reply {
-        let answer = rect(a.x, chip_y + 40.0, a.w, (a.bottom() - chip_y - 40.0).max(36.0));
+        let answer = rect(a.x, chip_y + 36.0, a.w, (a.bottom() - chip_y - 36.0).max(36.0));
         ui.para(reply, answer, 13.0, c.text);
     }
 }

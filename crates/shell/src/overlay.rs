@@ -98,7 +98,7 @@ pub fn place_of(st: &State, sh: &Shared, ctx: Ctx, p: &Panel, apps: Option<Rect>
     match &p.what {
         What::Settings(_) => layout::aside(ctx, s, st.settings_at).0,
         What::Dynamic => rect((ctx.w - s.0) / 2.0, 52.0, s.0, s.1),
-        What::Assistant => rect((ctx.w - s.0) / 2.0, 24.0, s.0, s.1),
+        What::Assistant => rect((ctx.w - s.0) / 2.0, 0.0, s.0, s.1),
         What::Switcher if st.cfg.switcher.place == SwitcherAt::Bar => {
             let (edge, screen) = (st.cfg.bar.edge, (ctx.w, ctx.h));
             let middle = Seat { at: edge.turn(screen).0 / 2.0, ..Default::default() };

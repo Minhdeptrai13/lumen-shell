@@ -124,6 +124,8 @@ pub enum Tick {
     Agents,
     /// Has somebody else changed the settings file?
     Reread,
+    /// Keep the Lumidedive colour band moving while its notch is open.
+    AssistantFlow,
     /// Is there a new version?
     Update,
     /// What an update has left behind can go.
@@ -895,6 +897,12 @@ impl App {
     fn tick(&mut self, t: Tick) {
         match t {
             Tick::StartGroup => self.arm_start_group(),
+            Tick::AssistantFlow => {
+                if self.panel() == Some(&What::Assistant) {
+                    self.dirty |= topic::VIEW;
+                    self.after(Tick::AssistantFlow, 40);
+                }
+            }
             Tick::Minute => {
                 let was = std::mem::replace(&mut self.st.now, util::local_now());
                 let was_day = was.div_euclid(86_400);
@@ -2742,6 +2750,11 @@ impl App {
         let fresh = self.panel() != Some(&what);
         let was = std::mem::take(&mut self.soft);
         self.shown.panel = Some(Panel { what: what.clone(), monitor, from: from.unwrap_or(rect(0.0, 0.0, 0.0, 0.0)) });
+        if what == What::Assistant {
+            self.after(Tick::AssistantFlow, 40);
+        } else {
+            self.cancel(Tick::AssistantFlow);
+        }
         self.cover();
         // Before the keyboard: a hidden window cannot have it.
         self.leave_to_game();
