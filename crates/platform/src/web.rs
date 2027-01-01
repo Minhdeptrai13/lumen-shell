@@ -44,7 +44,15 @@ pub fn post(url: &str, headers: &[(&str, &str)], body: &[u8]) -> Result<Vec<u8>>
         let s = Handle::new(WinHttpOpen(&agent, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, None, None, 0))?;
         WinHttpSetTimeouts(s.0, 5000, 5000, 5000, 20000)?;
         let c = Handle::new(WinHttpConnect(s.0, &host, u.nPort, 0))?;
-        let r = Handle::new(WinHttpOpenRequest(c.0, w!("POST"), &path, None, None, std::ptr::null(), if u.nScheme == WINHTTP_INTERNET_SCHEME_HTTPS { WINHTTP_FLAG_SECURE } else { 0 }))?;
+        let r = Handle::new(WinHttpOpenRequest(
+            c.0,
+            w!("POST"),
+            &path,
+            None,
+            None,
+            std::ptr::null(),
+            if u.nScheme == WINHTTP_INTERNET_SCHEME_HTTPS { WINHTTP_FLAG_SECURE } else { WINHTTP_OPEN_REQUEST_FLAGS(0) },
+        ))?;
         let mut header = String::new();
         for (name, value) in headers {
             header.push_str(name);

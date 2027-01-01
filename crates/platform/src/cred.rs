@@ -36,7 +36,7 @@ pub fn write(provider: &str, secret: &str) -> Result<()> {
     user_wide.push(0);
     let bytes = secret.as_bytes();
     let credential = CREDENTIALW {
-        Flags: 0,
+        Flags: CRED_FLAGS(0),
         Type: CRED_TYPE_GENERIC,
         TargetName: PWSTR(target_wide.as_mut_ptr()),
         Comment: PWSTR::null(),
