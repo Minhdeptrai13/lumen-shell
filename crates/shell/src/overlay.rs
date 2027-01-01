@@ -97,6 +97,8 @@ pub fn place_of(st: &State, sh: &Shared, ctx: Ctx, p: &Panel, apps: Option<Rect>
     let s = views::size(st, sh, ctx, &p.what);
     match &p.what {
         What::Settings(_) => layout::aside(ctx, s, st.settings_at).0,
+        What::Dynamic => rect((ctx.w - s.0) / 2.0, 52.0, s.0, s.1),
+        What::Assistant => rect((ctx.w - s.0) / 2.0, 24.0, s.0, s.1),
         What::Switcher if st.cfg.switcher.place == SwitcherAt::Bar => {
             let (edge, screen) = (st.cfg.bar.edge, (ctx.w, ctx.h));
             let middle = Seat { at: edge.turn(screen).0 / 2.0, ..Default::default() };
@@ -121,7 +123,7 @@ fn centred(st: &State, w: &What) -> bool {
     *w == What::Start && st.cfg.search.start_at == StartAt::Middle
 }
 pub fn in_the_middle(w: &What) -> bool {
-    matches!(w, What::Settings(_) | What::Welcome(_) | What::Switcher)
+    matches!(w, What::Settings(_) | What::Welcome(_) | What::Switcher | What::Assistant)
 }
 
 /// Room around the bar for its shadow, for magnified apps and for the light where the pointer calls it.

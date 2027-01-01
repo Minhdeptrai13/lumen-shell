@@ -99,12 +99,22 @@ pub fn openai_body(model: &str, message: &str) -> Result<String, serde_json::Err
     }))
 }
 
+pub fn openai_messages_body(model: &str, messages: &[(String, String)]) -> Result<String, serde_json::Error> {
+    let messages: Vec<_> = messages.iter().map(|(role, content)| serde_json::json!({"role": role, "content": content})).collect();
+    serde_json::to_string(&serde_json::json!({"model": model, "messages": messages}))
+}
+
 pub fn anthropic_body(model: &str, message: &str) -> Result<String, serde_json::Error> {
     serde_json::to_string(&serde_json::json!({
         "model": model,
         "max_tokens": 1024,
         "messages": [{"role": "user", "content": message}],
     }))
+}
+
+pub fn anthropic_messages_body(model: &str, messages: &[(String, String)]) -> Result<String, serde_json::Error> {
+    let messages: Vec<_> = messages.iter().map(|(role, content)| serde_json::json!({"role": role, "content": content})).collect();
+    serde_json::to_string(&serde_json::json!({"model": model, "max_tokens": 1024, "messages": messages}))
 }
 
 pub fn parse_response(provider: Provider, body: &str) -> Option<String> {
@@ -160,9 +170,21 @@ mod tests {
     }
 
     #[test]
+    fn openai_messages_keep_the_conversation_roles() {
+        let body = openai_messages_body("gpt-test", &[("user".into(), "Hi".into()), ("assistant".into(), "Hello".into())]).unwrap();
+        assert!(body.contains(r#""role":"user""#) && body.contains(r#""role":"assistant""#));
+    }
+
+    #[test]
     fn anthropic_request_and_response() {
         let body = anthropic_body("claude-test", "Xin chào").unwrap();
         assert!(body.contains("claude-test") && body.contains("Xin chào") && body.contains("max_tokens"));
         assert_eq!(parse_response(Provider::Anthropic, r#"{"content":[{"type":"text","text":"Chào bạn"}]}"#), Some("Chào bạn".into()));
+    }
+
+    #[test]
+    fn anthropic_messages_keep_the_conversation_roles() {
+        let body = anthropic_messages_body("claude-test", &[("user".into(), "Hi".into()), ("assistant".into(), "Hello".into())]).unwrap();
+        assert!(body.contains(r#""role":"user""#) && body.contains(r#""role":"assistant""#));
     }
 }

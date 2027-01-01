@@ -1959,6 +1959,16 @@ impl App {
                 }
                 self.dirty |= topic::VIEW;
             }
+            Msg::AssistantAnswer(result) => {
+                st.assistant_busy = false;
+                let answer = match result {
+                    Ok(answer) => answer,
+                    Err(error) => format!("{}: {error}", tr("Connection failed")),
+                };
+                st.assistant_messages.push(format!("Lumidedive: {answer}"));
+                st.assistant_reply = Some(answer);
+                self.dirty |= topic::VIEW;
+            }
             Msg::Loaded(None) => self.say(tr("That did not work"), tr("This file does not hold settings of Lumen Shell")),
             Msg::Loaded(Some(new)) => {
                 // Which programs start is not for a file to say that may come from somebody else.
@@ -2803,6 +2813,12 @@ impl App {
             tray::ask_again();
         }
         match w {
+            What::Assistant => {
+                self.st.assistant_reply = None;
+                self.st.assistant_busy = false;
+                self.st.drafts.entry(Field::Assistant).or_default();
+                self.set_field(Some(Field::Assistant));
+            }
             What::Start => {
                 self.st.start_folder = None;
                 self.st.drafts.insert(Field::Search, TextBox::default());

@@ -147,6 +147,7 @@ impl App {
                 }
             }
             Ev::Press(h, b, x, y) => self.press(h, b, x, y),
+            Ev::Double(h, x, y) => self.double_click(h, x, y),
             Ev::Release(h, b, x, y) => self.release(h, b, x, y),
             // Letting go ourselves also reports this, perhaps after the next press.
             Ev::Lost if !win::captured() => self.let_go(),
@@ -760,6 +761,16 @@ impl App {
                 Grab::Press { win: h, slot, place, label: spot.label.clone(), window: window_of(&spot.act), button, shift: win::held(VK_SHIFT), x, y, drag, pin, take: spot.take }
             }
         };
+    }
+
+    fn double_click(&mut self, h: isize, sx: i32, sy: i32) {
+        let Some(n) = self.index(h) else { return };
+        if matches!(self.grab, Grab::None) && self.shown.menu.is_none() {
+            let (x, y) = self.screens[n].desktop_point(sx, sy);
+            if self.screens[n].hit(&self.st, x, y).is_none_or(|(_, place)| place.is_none()) {
+                self.open(What::Assistant, Some(self.screens[n].m.id), Some(rect(x, y, 1.0, 1.0)));
+            }
+        }
     }
     /// What was pressed gives way and lights up at that point; `None` when it is let go.
     fn feel(&mut self, n: usize, slot: Slot, place: Place, at: Option<(f32, f32)>) {

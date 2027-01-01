@@ -67,6 +67,73 @@ fn brings_nothing(a: &Act) -> bool {
 }
 
 impl App {
+    fn send_assistant(&mut self, text: String) {
+        if text.trim().is_empty() || self.st.assistant_busy {
+            return;
+        }
+        let cfg = self.st.cfg.assistant.clone();
+        let provider = cfg.provider;
+        if provider == smooth_core::assistant::Provider::Off {
+            self.say(tr("Choose a provider in Settings"), "");
+            return;
+        }
+        let key = if provider.needs_key() {
+            match smooth_platform::cred::read(&format!("{provider:?}").to_lowercase()) {
+                Ok(key) if !key.is_empty() => key,
+                _ => {
+                    self.say(tr("API key is missing from Credential Manager"), "");
+                    return;
+                }
+            }
+        } else {
+            String::new()
+        };
+        self.st.assistant_messages.push(format!("Bạn: {text}"));
+        self.st.drafts.insert(Field::Assistant, TextBox::default());
+        self.st.assistant_busy = true;
+        self.st.assistant_reply = None;
+        let messages: Vec<(String, String)> = self
+            .st
+            .assistant_messages
+            .iter()
+            .filter_map(|message| {
+                message
+                    .strip_prefix("Bạn: ")
+                    .map(|content| ("user".to_string(), content.to_string()))
+                    .or_else(|| message.strip_prefix("Lumidedive: ").map(|content| ("assistant".to_string(), content.to_string())))
+            })
+            .collect();
+        self.set_field(Some(Field::Assistant));
+        self.dirty |= topic::VIEW | topic::EDIT;
+        let link = self.link.clone();
+        std::thread::spawn(move || {
+            let result = (|| {
+                let endpoint = cfg.endpoint.trim_end_matches('/');
+                if endpoint.is_empty() || cfg.model.trim().is_empty() {
+                    return Err(tr("Choose a model and endpoint in Settings").to_string());
+                }
+                let (url, headers, body) = if provider == smooth_core::assistant::Provider::Anthropic {
+                    let mut headers = vec![("Content-Type", "application/json".to_string()), ("anthropic-version", "2023-06-01".to_string())];
+                    if !key.is_empty() {
+                        headers.push(("x-api-key", key));
+                    }
+                    (format!("{endpoint}/messages"), headers, smooth_core::assistant::anthropic_messages_body(&cfg.model, &messages).map_err(|e| e.to_string())?)
+                } else {
+                    let mut headers = vec![("Content-Type", "application/json".to_string())];
+                    if !key.is_empty() {
+                        headers.push(("Authorization", format!("Bearer {key}")));
+                    }
+                    (format!("{endpoint}/chat/completions"), headers, smooth_core::assistant::openai_messages_body(&cfg.model, &messages).map_err(|e| e.to_string())?)
+                };
+                let refs: Vec<(&str, &str)> = headers.iter().map(|(name, value)| (*name, value.as_str())).collect();
+                let answer = smooth_platform::web::post(&url, &refs, body.as_bytes()).map_err(|e| e.to_string())?;
+                let answer = String::from_utf8(answer).map_err(|e| e.to_string())?;
+                smooth_core::assistant::parse_response(provider, &answer).filter(|reply| !reply.trim().is_empty()).ok_or_else(|| tr("The provider returned an unreadable response").to_string())
+            })();
+            link.send(crate::jobs::Msg::AssistantAnswer(result));
+        });
+    }
+
     fn check_assistant(&mut self) {
         let cfg = self.st.cfg.assistant.clone();
         let provider = cfg.provider;
@@ -538,6 +605,11 @@ impl App {
             Act::Field(f) => self.set_field(Some(f)),
             Act::Submit(f) => self.submit(f),
             Act::AssistantCheck => self.check_assistant(),
+            Act::AssistantPrompt(prompt) => {
+                self.st.drafts.insert(Field::Assistant, TextBox::new(&prompt));
+                self.set_field(Some(Field::Assistant));
+                self.dirty |= topic::EDIT | topic::VIEW;
+            }
             Act::Result(i) => {
                 if let Some(h) = self.st.results.get(i).cloned() {
                     self.chose(&h);
@@ -1053,11 +1125,7 @@ impl App {
         match f {
             Field::Search | Field::Filter | Field::Clips | Field::Find => {}
             Field::Assistant => {
-                if self.st.cfg.assistant.provider != smooth_core::assistant::Provider::Off && !text.is_empty() {
-                    self.st.assistant_messages.push(format!("Bạn: {text}"));
-                    clear(self);
-                    self.dirty |= topic::VIEW | topic::EDIT;
-                }
+                self.send_assistant(text);
             }
             Field::AssistantKey => {
                 let provider = format!("{:?}", self.st.cfg.assistant.provider).to_lowercase();

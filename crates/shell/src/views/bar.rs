@@ -244,11 +244,14 @@ fn whole(st: &State, i: Island, monitor: isize) -> Option<(String, Act)> {
                 [a, ..] if a.by != Maker::T3 => (a.by.name().into(), Act::Agent(a.id.clone())),
                 _ => ("T3 Code".into(), st.t3().map_or(Act::Toggle(What::Home), |a| Act::App(a.id.clone()))),
             },
-            Pill::Hint => (st.hint.as_ref().map(|h| format!("{} {}", h.what, h.how).trim().into())?, Act::Toggle(What::Home)),
+            Pill::Hint => (st.hint.as_ref().map(|h| format!("{} {}", h.what, h.how).trim().into())?, Act::Toggle(What::Dynamic)),
             Pill::Shot => (tr("Screenshot").into(), Act::Open(What::Shot)),
             Pill::Code => (pair(tr("Copy"), &st.code.as_ref()?.digits), Act::CopyCode),
-            Pill::Media => (st.track.as_ref().map(|t| format!("{} – {}", t.title, t.artist))?, Act::Toggle(if st.cfg.pill.player { What::Player } else { What::Home })),
-            _ => (tr("Home").to_string(), Act::Toggle(What::Home)),
+            Pill::Volume => (tr("Volume").into(), Act::Toggle(What::Quick(Quick::Sound))),
+            Pill::Light => (tr("Brightness").into(), Act::Toggle(What::Quick(Quick::Main))),
+            Pill::Keyboard => (tr("Keyboard").into(), Act::Toggle(What::Quick(Quick::Main))),
+            Pill::Media => (st.track.as_ref().map(|t| format!("{} – {}", t.title, t.artist))?, Act::Toggle(if st.cfg.pill.player { What::Player } else { What::Dynamic })),
+            _ => (tr("Dynamic Island").to_string(), Act::Toggle(What::Dynamic)),
         }),
         Island::Memory => w("Memory"),
         Island::Cpu => w("Processor"),
@@ -1704,6 +1707,12 @@ mod tests {
         use super::*;
         let st = State::new(Default::default(), plain());
         assert!(matches!(whole(&st, Island::ShowDesktop, 0), Some((_, Act::ShowDesktop))));
+    }
+    #[test]
+    fn an_idle_dynamic_island_opens_its_compact_controls() {
+        use super::*;
+        let st = State::new(Default::default(), plain());
+        assert!(matches!(whole(&st, Island::Pill, 0), Some((_, Act::Toggle(What::Dynamic)))));
     }
 
     #[test]

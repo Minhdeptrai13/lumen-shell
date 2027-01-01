@@ -58,6 +58,8 @@ pub enum What {
     /// A notification on a card in a corner of the screen.
     Note,
     Settings(Page),
+    /// The compact, expanded Dynamic Island controls.
+    Dynamic,
     Assistant,
     Welcome(u8),
 }
@@ -362,6 +364,7 @@ pub enum Act {
     Field(Field),
     Submit(Field),
     AssistantCheck,
+    AssistantPrompt(String),
     Slide(Slide),
     Result(usize),
     Session(Session),
@@ -821,6 +824,8 @@ pub struct State {
     /// How far the settings were moved from the middle of the screen.
     pub settings_at: (f32, f32),
     pub assistant_messages: Vec<String>,
+    pub assistant_reply: Option<String>,
+    pub assistant_busy: bool,
     /// Models fetched from Kilo Gateway. The boolean marks models advertised as free.
     pub assistant_models: Vec<(String, bool)>,
     pub assistant_models_loading: bool,
@@ -1004,6 +1009,8 @@ impl State {
             installed: false,
             settings_at: (0.0, 0.0),
             assistant_messages: vec![],
+            assistant_reply: None,
+            assistant_busy: false,
             assistant_models: vec![],
             assistant_models_loading: false,
         }

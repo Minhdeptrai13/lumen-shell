@@ -52,6 +52,7 @@ pub enum Ev {
     Move(isize, i32, i32),
     Leave(isize),
     Press(isize, Button, i32, i32),
+    Double(isize, i32, i32),
     Release(isize, Button, i32, i32),
     /// The mouse was taken away in the middle of a drag.
     Lost,
@@ -229,9 +230,16 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                 WATCHED.set(0);
                 push(Ev::Leave(me));
             }
-            WM_LBUTTONDOWN | WM_LBUTTONDBLCLK => {
+            WM_LBUTTONDOWN => {
                 let (sx, sy) = screen(x, y);
                 push(Ev::Press(me, Button::Left, sx, sy));
+            }
+            WM_LBUTTONDBLCLK => {
+                let (sx, sy) = screen(x, y);
+                // Preserve the ordinary second press for controls; the additional event only
+                // opens Lumidedive when that press was on empty space.
+                push(Ev::Press(me, Button::Left, sx, sy));
+                push(Ev::Double(me, sx, sy));
             }
             WM_RBUTTONDOWN => {
                 let (sx, sy) = screen(x, y);
