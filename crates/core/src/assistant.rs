@@ -107,7 +107,9 @@ pub fn anthropic_body(model: &str, message: &str) -> Result<String, serde_json::
 pub fn parse_response(provider: Provider, body: &str) -> Option<String> {
     match provider {
         Provider::Off => None,
-        Provider::OpenAi => serde_json::from_str::<OpenAiResponse>(body).ok()?.choices.first().map(|c| c.message.content.clone()),
+        Provider::OpenAi | Provider::KiloGateway | Provider::OpenCode | Provider::Gemini | Provider::OpenRouter | Provider::Groq | Provider::Mistral | Provider::Xai | Provider::Ollama => {
+            serde_json::from_str::<OpenAiResponse>(body).ok()?.choices.first().map(|c| c.message.content.clone())
+        }
         Provider::Anthropic => serde_json::from_str::<AnthropicResponse>(body).ok().map(|r| {
             r.content
                 .into_iter()
