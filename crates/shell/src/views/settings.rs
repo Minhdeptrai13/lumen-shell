@@ -1048,37 +1048,26 @@ fn assistant(l: &mut List) {
         }),
     );
     // Model selection: searchable dropdown with manual input
-    let model_label = if cfg.provider == smooth_core::assistant::Provider::LumidediveFree {
-        tr("Model (free)")
-    } else {
-        tr("Model")
-    };
-    let model_sub = if cfg.provider == smooth_core::assistant::Provider::LumidediveFree {
-        Some(tr("Lumidedive only uses free Kilo Gateway models"))
-    } else {
-        None
-    };
+    let model_label = if cfg.provider == smooth_core::assistant::Provider::LumidediveFree { tr("Model (free)") } else { tr("Model") };
+    let model_sub = if cfg.provider == smooth_core::assistant::Provider::LumidediveFree { Some(tr("Lumidedive only uses free Kilo Gateway models")) } else { None };
     // Build model items: free models for Lumidedive, plus manual entry for others
     let models: Vec<(&str, bool, Rc<dyn Change>)> = if cfg.provider == smooth_core::assistant::Provider::LumidediveFree {
         // Lumidedive free models - label free ones
         let free_models = ["x-ai/grok-4.1-fast:free", "google/gemini-2.5-flash:free", "deepseek/deepseek-r1:free", "meta-llama/llama-3.3-70b-instruct:free"];
-        free_models.iter().map(|m| {
-            let is_free = m.ends_with(":free");
-            (*m, is_free, Rc::new(move |c: &mut Config| c.assistant.model = m.into()) as Change)
-        }).collect()
+        free_models
+            .iter()
+            .map(|m| {
+                let is_free = m.ends_with(":free");
+                (*m, is_free, Rc::new(move |c: &mut Config| c.assistant.model = m.into()) as Change)
+            })
+            .collect()
     } else {
         // For other providers, show current model with manual entry option
         let current = if !cfg.model.is_empty() { Some(cfg.model.as_str()) } else { None };
         // We'll use a field for manual entry instead of a fixed list
         vec![]
     };
-    l.pick(
-        model_label,
-        model_sub.unwrap_or_else(|| tr("Enter model ID manually")),
-        &models.map(|(name, on, change)| {
-            (name.to_string(), *on, change.clone())
-        }),
-    );
+    l.pick(model_label, model_sub.unwrap_or_else(|| tr("Enter model ID manually")), &models.map(|(name, on, change)| (name.to_string(), *on, change.clone())));
     // If not Lumidedive, show model field for manual entry
     if cfg.provider != smooth_core::assistant::Provider::LumidediveFree {
         l.field(tr("Model"), tr("Name known by the provider or custom model ID"), Field::AssistantModel, &cfg.model);
