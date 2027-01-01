@@ -332,6 +332,7 @@ pub struct Config {
     pub games: Games,
     pub feeds: Feeds,
     pub ai: Ai,
+    pub assistant: AssistantCfg,
     pub tools: Tools,
 }
 
@@ -1055,6 +1056,21 @@ pub struct Feeds {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
+pub struct AssistantCfg {
+    pub provider: crate::assistant::Provider,
+    pub model: String,
+    pub endpoint: String,
+    pub voice: bool,
+}
+
+impl Default for AssistantCfg {
+    fn default() -> Self {
+        Self { provider: crate::assistant::Provider::Off, model: String::new(), endpoint: String::new(), voice: false }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Ai {
     /// Read what T3 Code knows.
     pub t3: bool,
@@ -1398,6 +1414,7 @@ impl Config {
             games: section(&t, "games"),
             feeds: section(&t, "feeds"),
             ai: section(&t, "ai"),
+            assistant: section(&t, "assistant"),
             tools: section(&t, "tools"),
         };
         // Up to 0.6 there was one row, and at its end the button for the desktop went to the corner by itself.
@@ -1511,6 +1528,17 @@ mod tests {
     fn taskbar_replacement_is_off_by_default() {
         assert!(!Config::default().general.replace_taskbar);
     }
+    #[test]
+    fn assistant_is_off_and_has_no_secret_in_config() {
+        let c = Config::default();
+        assert_eq!(c.assistant.provider, crate::assistant::Provider::Off);
+        assert!(!c.assistant.voice);
+        let text = c.text().unwrap();
+        assert!(text.contains("[assistant]") || text.contains("assistant"));
+        assert!(!text.to_lowercase().contains("api_key"));
+        assert!(!text.to_lowercase().contains("credential_blob"));
+    }
+
     #[test]
     fn home_productivity_widgets_are_available_by_default() {
         let home = Config::default().home;
