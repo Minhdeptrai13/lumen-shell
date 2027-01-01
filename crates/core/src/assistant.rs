@@ -44,8 +44,8 @@ impl Provider {
     pub fn default_endpoint(self) -> &'static str {
         match self {
             Provider::Off => "",
-            Provider::LumidediveFree => "https://api.kilo.ai/v1",
-            Provider::KiloGateway => "https://api.kilo.ai/v1",
+            Provider::LumidediveFree => "https://api.kilo.ai/api/gateway",
+            Provider::KiloGateway => "https://api.kilo.ai/api/gateway",
             Provider::OpenCode => "http://localhost:4096/v1",
             Provider::Gemini => "https://generativelanguage.googleapis.com/v1beta/openai",
             Provider::OpenAi => "https://api.openai.com/v1",

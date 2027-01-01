@@ -230,6 +230,61 @@ fn items(st: &State, ctx: Ctx, m: &Menu) -> Vec<Option<Item>> {
             let line = |e: Engine, label: &str| i(if now == e { g::CHECK } else { NONE }, label, Act::Set(std::rc::Rc::new(move |c: &mut Config| c.search.engine = e)));
             Engine::KNOWN.iter().map(|k| line(k.0, k.1)).chain([None, line(Engine::Own, tr("Another one"))]).collect()
         }
+        Menu::AssistantProvider => {
+            let now = st.cfg.assistant.provider;
+            let providers = [
+                (smooth_core::assistant::Provider::LumidediveFree, tr("Lumidedive Free AI")),
+                (smooth_core::assistant::Provider::Off, tr("Off")),
+                (smooth_core::assistant::Provider::KiloGateway, tr("Kilo Gateway")),
+                (smooth_core::assistant::Provider::OpenCode, tr("OpenCode")),
+                (smooth_core::assistant::Provider::Gemini, tr("Gemini")),
+                (smooth_core::assistant::Provider::OpenAi, tr("OpenAI-compatible")),
+                (smooth_core::assistant::Provider::Anthropic, tr("Anthropic")),
+                (smooth_core::assistant::Provider::OpenRouter, tr("OpenRouter")),
+                (smooth_core::assistant::Provider::Groq, tr("Groq")),
+                (smooth_core::assistant::Provider::Mistral, tr("Mistral")),
+                (smooth_core::assistant::Provider::Xai, tr("xAI")),
+                (smooth_core::assistant::Provider::Ollama, tr("Ollama / local")),
+            ];
+            providers
+                .into_iter()
+                .map(|(provider, label)| {
+                    i(
+                        if now == provider { g::CHECK } else { NONE },
+                        label,
+                        Act::Set(std::rc::Rc::new(move |c: &mut Config| {
+                            c.assistant.provider = provider;
+                            c.assistant.endpoint = provider.default_endpoint().into();
+                            c.assistant.model = if provider == smooth_core::assistant::Provider::LumidediveFree { "nvidia/nemotron-3.5-lightning:free".into() } else { String::new() };
+                        })),
+                    )
+                })
+                .collect()
+        }
+        Menu::AssistantModel => {
+            let models = if st.assistant_models.is_empty() {
+                vec![
+                    ("nvidia/nemotron-3.5-lightning:free".to_string(), true),
+                    ("nvidia/nemotron-3.5-super-vl:free".to_string(), true),
+                    ("nvidia/nemotron-3.5-lightning".to_string(), false),
+                    ("nvidia/nemotron-3.5-super-vl".to_string(), false),
+                ]
+            } else {
+                st.assistant_models.clone()
+            };
+            let current = st.cfg.assistant.model.as_str();
+            let query = st.draft(Field::AssistantFind).trim().to_lowercase();
+            models
+                .into_iter()
+                .filter(|(id, _)| query.is_empty() || id.to_lowercase().contains(&query))
+                .map(|(id, free)| {
+                    let selected = id == current;
+                    let label = if free { format!("{id}  ·  {}", tr("Free model")) } else { id.clone() };
+                    let model = id.clone();
+                    i(if selected { g::CHECK } else { NONE }, &label, Act::Set(std::rc::Rc::new(move |c: &mut Config| c.assistant.model = model.clone())))
+                })
+                .collect()
+        }
         Menu::System => {
             let tools = ["Installed apps", "Power options", "Event Viewer", "About this PC", "Device Manager", "Network connections", "Disk Management", "Computer Management"];
             let mut v: Vec<_> = tools.into_iter().filter_map(search::tool).map(|(glyph, label, act)| i(glyph, label, act)).collect();
@@ -396,7 +451,7 @@ fn letters(ui: &mut Ui) {
 /// So much of a list without end is seen at once. The half row says that there is more.
 const SEEN: f32 = 10.5 * ROW;
 fn scrolls(m: &Menu) -> bool {
-    *m == Menu::Fonts
+    matches!(m, Menu::Fonts | Menu::AssistantModel)
 }
 /// The languages are read down one column after the other, so that all of them are seen at once.
 fn columns(m: &Menu) -> usize {

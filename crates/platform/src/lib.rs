@@ -2,6 +2,9 @@
 //!
 //! Slow or blocking calls run on worker threads and report back through a `Post` closure.
 //! Nothing here knows about the interface.
+// Clippy 1.97 misreports thread_local! initializers that are already explicitly const.
+#![allow(clippy::missing_const_for_thread_local)]
+
 pub mod agents;
 pub mod apps;
 pub mod ask;

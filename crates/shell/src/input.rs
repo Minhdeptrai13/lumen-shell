@@ -1416,6 +1416,7 @@ impl App {
                 self.dirty |= topic::SEARCH;
             }
             Field::Town => self.later(Tick::Towns, 350),
+            Field::AssistantFind => self.dirty |= topic::VIEW,
             Field::Filter => self.filter_switcher(),
             Field::Clips => self.first_clip(),
             _ => {}

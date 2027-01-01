@@ -1944,6 +1944,21 @@ impl App {
             Msg::ChosenTool(t, path) => self.set(move |c| *c.tools.slot(t) = path.clone()),
             Msg::Kept(Ok(())) => self.say(tr("The settings are saved"), ""),
             Msg::Kept(Err(e)) => self.say(tr("That did not work"), &e),
+            Msg::AssistantModels(result) => {
+                st.assistant_models_loading = false;
+                match result {
+                    Ok(models) => st.assistant_models = models,
+                    Err(error) => self.say(tr("Could not load models"), &error),
+                }
+                self.dirty |= topic::VIEW;
+            }
+            Msg::AssistantCheck(result) => {
+                match result {
+                    Ok(()) => self.say(tr("Connection successful"), ""),
+                    Err(error) => self.say(tr("Connection failed"), &error),
+                }
+                self.dirty |= topic::VIEW;
+            }
             Msg::Loaded(None) => self.say(tr("That did not work"), tr("This file does not hold settings of Lumen Shell")),
             Msg::Loaded(Some(new)) => {
                 // Which programs start is not for a file to say that may come from somebody else.
@@ -2853,6 +2868,37 @@ impl App {
                 }
                 self.st.autostart = crate::install::autostart();
                 self.st.claude_ready = crate::install::claude_ready();
+                if matches!(self.st.cfg.assistant.provider, smooth_core::assistant::Provider::LumidediveFree | smooth_core::assistant::Provider::KiloGateway)
+                    && self.st.assistant_models.is_empty()
+                    && !self.st.assistant_models_loading
+                {
+                    self.st.assistant_models_loading = true;
+                    let link = self.link.clone();
+                    std::thread::spawn(move || {
+                        let result = os::web::get("https://api.kilo.ai/api/gateway/models").map_err(|e| e.to_string()).and_then(|body| {
+                            let json: serde_json::Value = serde_json::from_str(&body).map_err(|e| e.to_string())?;
+                            let mut models: Vec<(String, bool)> = json
+                                .get("data")
+                                .and_then(serde_json::Value::as_array)
+                                .into_iter()
+                                .flatten()
+                                .filter_map(|model| {
+                                    let id = model.get("id")?.as_str()?.to_string();
+                                    let free = model.get("pricing").and_then(|p| p.get("prompt")).and_then(serde_json::Value::as_str).is_some_and(|price| price.parse::<f64>().unwrap_or(1.0) == 0.0)
+                                        || id.ends_with(":free");
+                                    Some((id, free))
+                                })
+                                .collect();
+                            models.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+                            if models.is_empty() {
+                                Err(tr("No models were returned").to_string())
+                            } else {
+                                Ok(models)
+                            }
+                        });
+                        link.send(Msg::AssistantModels(result));
+                    });
+                }
             }
             _ => {}
         }

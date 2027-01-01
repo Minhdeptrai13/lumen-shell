@@ -115,6 +115,10 @@ pub enum Menu {
     RecycleBin,
     /// The question before a page of the settings starts over, or with About all of them.
     Reset(Page),
+    /// Providers available to Lumidedive.
+    AssistantProvider,
+    /// Models returned by the selected provider.
+    AssistantModel,
     /// How much of the limits is on the bar.
     Limits,
     Stash(u64),
@@ -205,6 +209,7 @@ pub enum Field {
     AssistantModel,
     AssistantEndpoint,
     AssistantKey,
+    AssistantFind,
     Assistant,
 }
 
@@ -356,6 +361,7 @@ pub enum Act {
     EventDelete(usize),
     Field(Field),
     Submit(Field),
+    AssistantCheck,
     Slide(Slide),
     Result(usize),
     Session(Session),
@@ -815,6 +821,9 @@ pub struct State {
     /// How far the settings were moved from the middle of the screen.
     pub settings_at: (f32, f32),
     pub assistant_messages: Vec<String>,
+    /// Models fetched from Kilo Gateway. The boolean marks models advertised as free.
+    pub assistant_models: Vec<(String, bool)>,
+    pub assistant_models_loading: bool,
 }
 
 /// A screen, as the settings list it.
@@ -995,6 +1004,8 @@ impl State {
             installed: false,
             settings_at: (0.0, 0.0),
             assistant_messages: vec![],
+            assistant_models: vec![],
+            assistant_models_loading: false,
         }
     }
     /// Whether things move, or are where they belong at once.

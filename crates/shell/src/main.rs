@@ -1,4 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+// Clippy 1.97 misreports thread_local! initializers that are already explicitly const.
+#![allow(clippy::missing_const_for_thread_local)]
 mod acts;
 mod app;
 mod ask;

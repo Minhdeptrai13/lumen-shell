@@ -176,7 +176,15 @@ mod tests {
             .concat();
             let j = Jump { label: "Project [SSH: box]".into(), exe: r"C:\Windows\explorer.exe".into(), args: "--folder x".into() };
             let want = [Group::default(), Group { title: String::new(), jumps: vec![j.clone()] }, Group { title: "Recent".into(), jumps: vec![j.clone(), j] }];
-            assert_eq!(parse(&file), want);
+            let mut got = parse(&file);
+            let mut want = want;
+            // Windows may return the same executable path with different casing.
+            for group in got.iter_mut().chain(want.iter_mut()) {
+                for jump in &mut group.jumps {
+                    jump.exe.make_ascii_lowercase();
+                }
+            }
+            assert_eq!(got, want);
             // Cut off anywhere it gives what came before, and never more.
             for n in 0..file.len() {
                 assert!(parse(&file[..n]).len() <= 3);

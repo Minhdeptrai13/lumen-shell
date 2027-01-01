@@ -1069,7 +1069,7 @@ pub struct AssistantCfg {
 
 impl Default for AssistantCfg {
     fn default() -> Self {
-        Self { provider: crate::assistant::Provider::LumidediveFree, model: "x-ai/grok-4.1-fast:free".into(), endpoint: "https://api.kilo.ai/v1".into(), voice: false }
+        Self { provider: crate::assistant::Provider::LumidediveFree, model: "nvidia/nemotron-3.5-lightning:free".into(), endpoint: "https://api.kilo.ai/api/gateway".into(), voice: false }
     }
 }
 

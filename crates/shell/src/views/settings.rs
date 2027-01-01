@@ -231,6 +231,20 @@ impl List<'_, '_, '_> {
         self.ui.p.icon(g::DOWN, rect(r.right() - 30.0, r.y, 20.0, r.h), 12.0, self.ui.c.dim);
         self.ui.button(r.inset(0.0, 0.0), None, label, Kind::Normal, Act::Open(What::Menu(menu))).detail = title.into();
     }
+    /// Full-width dropdown, used where truncated labels make a choice ambiguous.
+    fn select_full(&mut self, title: &str, sub: &str, label: &str, menu: Menu) {
+        self.card(title, sub, 0.0);
+        if self.dry {
+            self.a.cut_top(3.0);
+            self.a.cut_top(40.0);
+            return;
+        }
+        self.a.cut_top(3.0);
+        let r = self.a.cut_top(40.0).inset(0.0, 2.0);
+        self.ui.plate(r, 12.0, self.ui.c.well);
+        self.ui.p.icon(g::DOWN, rect(r.right() - 34.0, r.y, 20.0, r.h), 12.0, self.ui.c.dim);
+        self.ui.button(r, None, label, Kind::Quiet, Act::Open(What::Menu(menu))).detail = title.into();
+    }
     /// A slider with the number it stands for.
     fn amount(&mut self, title: &str, label: &str, at: f32, slide: Slide) {
         let Some(q) = self.row(title, "", 250.0) else { return };
@@ -1016,48 +1030,37 @@ fn assistant(l: &mut List) {
     let st = l.ui.st;
     let cfg = &st.cfg.assistant;
     l.section(tr("Provider"));
-    let providers = [
-        (tr("Lumidedive Free AI"), smooth_core::assistant::Provider::LumidediveFree),
-        (tr("Off"), smooth_core::assistant::Provider::Off),
-        (tr("Kilo Gateway"), smooth_core::assistant::Provider::KiloGateway),
-        (tr("OpenCode"), smooth_core::assistant::Provider::OpenCode),
-        (tr("Gemini"), smooth_core::assistant::Provider::Gemini),
-        (tr("OpenAI-compatible"), smooth_core::assistant::Provider::OpenAi),
-        (tr("Anthropic"), smooth_core::assistant::Provider::Anthropic),
-        (tr("OpenRouter"), smooth_core::assistant::Provider::OpenRouter),
-        (tr("Groq"), smooth_core::assistant::Provider::Groq),
-        (tr("Mistral"), smooth_core::assistant::Provider::Mistral),
-        (tr("xAI"), smooth_core::assistant::Provider::Xai),
-        (tr("Ollama / local"), smooth_core::assistant::Provider::Ollama),
-    ];
-    l.pick(
-        tr("Provider"),
-        tr("Nothing is sent until a provider is chosen"),
-        &providers.map(|(name, provider)| {
-            (
-                name,
-                cfg.provider == provider,
-                Rc::new(move |c: &mut Config| {
-                    c.assistant.provider = provider;
-                    if c.assistant.endpoint.is_empty() {
-                        c.assistant.endpoint = provider.default_endpoint().into();
-                    }
-                }) as Change,
-            )
-        }),
-    );
-    if cfg.provider == smooth_core::assistant::Provider::LumidediveFree {
-        let models = ["x-ai/grok-4.1-fast:free", "google/gemini-2.5-flash:free", "deepseek/deepseek-r1:free", "meta-llama/llama-3.3-70b-instruct:free"];
-        let items = models.map(|m| (m, cfg.model.is_empty() && m == models[0] || cfg.model == m, Rc::new(move |c: &mut Config| c.assistant.model = m.into()) as Change));
-        l.pick(tr("Free model"), tr("Lumidedive only uses free Kilo models"), &items);
-    } else {
-        l.field(tr("Model"), tr("Name known by the provider"), Field::AssistantModel, &cfg.model);
+    l.select_full(tr("Provider"), tr("Nothing is sent until a provider is chosen"), provider_name(cfg.provider), Menu::AssistantProvider);
+    if cfg.provider != smooth_core::assistant::Provider::Off {
+        let sub = if st.assistant_models_loading { tr("Loading models from provider…") } else { tr("Choose a model or enter its ID below") };
+        l.field(tr("Search models"), "", Field::AssistantFind, st.draft(Field::AssistantFind));
+        l.select_full(tr("Model"), sub, if cfg.model.is_empty() { tr("Choose a model") } else { &cfg.model }, Menu::AssistantModel);
+        l.field(tr("Model ID"), tr("You can enter any model ID manually"), Field::AssistantModel, &cfg.model);
     }
     l.field(tr("Endpoint"), tr("HTTPS endpoint; used only when sending a request"), Field::AssistantEndpoint, &cfg.endpoint);
     if cfg.provider.needs_key() {
         l.field(tr("API key"), tr("Stored securely in Windows Credential Manager"), Field::AssistantKey, "");
     }
+    l.button(tr("Connection test"), tr("Sends a short test request to the selected provider"), tr("Check connection"), Act::AssistantCheck);
     l.toggle(tr("Voice"), tr("Listening and speaking are opt-in and start only when requested"), cfg.voice, |c| c.assistant.voice ^= true);
+}
+
+fn provider_name(provider: smooth_core::assistant::Provider) -> &'static str {
+    use smooth_core::assistant::Provider::*;
+    match provider {
+        LumidediveFree => tr("Lumidedive Free AI"),
+        Off => tr("Off"),
+        KiloGateway => tr("Kilo Gateway"),
+        OpenCode => tr("OpenCode"),
+        Gemini => tr("Gemini"),
+        OpenAi => tr("OpenAI-compatible"),
+        Anthropic => tr("Anthropic"),
+        OpenRouter => tr("OpenRouter"),
+        Groq => tr("Groq"),
+        Mistral => tr("Mistral"),
+        Xai => tr("xAI"),
+        Ollama => tr("Ollama / local"),
+    }
 }
 
 fn quick(l: &mut List) {

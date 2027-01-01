@@ -67,6 +67,54 @@ fn brings_nothing(a: &Act) -> bool {
 }
 
 impl App {
+    fn check_assistant(&mut self) {
+        let cfg = self.st.cfg.assistant.clone();
+        let provider = cfg.provider;
+        let endpoint = cfg.endpoint.trim_end_matches('/').to_string();
+        if endpoint.is_empty() || provider == smooth_core::assistant::Provider::Off {
+            self.say(tr("Choose a provider and endpoint first"), "");
+            return;
+        }
+        let key = if provider.needs_key() {
+            match smooth_platform::cred::read(&format!("{provider:?}").to_lowercase()) {
+                Ok(key) if !key.is_empty() => key,
+                _ => {
+                    self.say(tr("API key is missing from Credential Manager"), "");
+                    return;
+                }
+            }
+        } else {
+            String::new()
+        };
+        self.say(tr("Checking connection…"), "");
+        let link = self.link.clone();
+        std::thread::spawn(move || {
+            let result = (|| {
+                let (url, headers, body) = if provider == smooth_core::assistant::Provider::Anthropic {
+                    let mut headers = vec![("Content-Type", "application/json".to_string()), ("anthropic-version", "2023-06-01".to_string())];
+                    if !key.is_empty() {
+                        headers.push(("x-api-key", key));
+                    }
+                    (format!("{endpoint}/messages"), headers, smooth_core::assistant::anthropic_body(&cfg.model, "Reply with OK.").map_err(|e| e.to_string())?)
+                } else {
+                    let mut headers = vec![("Content-Type", "application/json".to_string())];
+                    if !key.is_empty() {
+                        headers.push(("Authorization", format!("Bearer {key}")));
+                    }
+                    (format!("{endpoint}/chat/completions"), headers, smooth_core::assistant::openai_body(&cfg.model, "Reply with OK.").map_err(|e| e.to_string())?)
+                };
+                let refs: Vec<(&str, &str)> = headers.iter().map(|(name, value)| (*name, value.as_str())).collect();
+                let answer = smooth_platform::web::post(&url, &refs, body.as_bytes()).map_err(|e| e.to_string())?;
+                let answer = String::from_utf8(answer).map_err(|e| format!("Invalid UTF-8 response: {e}"))?;
+                smooth_core::assistant::parse_response(provider, &answer)
+                    .filter(|text| !text.trim().is_empty())
+                    .map(|_| ())
+                    .ok_or_else(|| tr("The provider returned an unreadable response").to_string())
+            })();
+            link.send(crate::jobs::Msg::AssistantCheck(result));
+        });
+    }
+
     /// Switch something of the network on or off. Answers from before that do not count.
     fn switch(&mut self, c: net::Cmd) {
         self.switched += 1;
@@ -489,6 +537,7 @@ impl App {
             }
             Act::Field(f) => self.set_field(Some(f)),
             Act::Submit(f) => self.submit(f),
+            Act::AssistantCheck => self.check_assistant(),
             Act::Result(i) => {
                 if let Some(h) = self.st.results.get(i).cloned() {
                     self.chose(&h);
@@ -1010,6 +1059,17 @@ impl App {
                     self.dirty |= topic::VIEW | topic::EDIT;
                 }
             }
+            Field::AssistantKey => {
+                let provider = format!("{:?}", self.st.cfg.assistant.provider).to_lowercase();
+                let result = if text.is_empty() { smooth_platform::cred::delete(&provider) } else { smooth_platform::cred::write(&provider, &text) };
+                if result.is_ok() {
+                    clear(self);
+                    self.set_field(None);
+                    self.say(tr("API key saved securely"), "");
+                } else if let Err(error) = result {
+                    self.say(tr("Could not save API key"), &error.to_string());
+                }
+            }
             Field::FolderName => self.set_field(None),
             Field::Todo | Field::Agenda => {
                 let today = self.st.today();
@@ -1088,7 +1148,7 @@ impl App {
                     self.say(tr("There is no such file"), &from);
                 }
             }
-            Field::Name | Field::Words | Field::Engine | Field::Github | Field::AssistantModel | Field::AssistantEndpoint | Field::AssistantKey => self.set_field(None),
+            Field::Name | Field::Words | Field::Engine | Field::Github | Field::AssistantModel | Field::AssistantEndpoint | Field::AssistantFind => self.set_field(None),
         }
     }
     /// Fields that hold a setting take effect when they are left.
@@ -1113,6 +1173,16 @@ impl App {
             }
             Field::AssistantModel => self.set(|c| c.assistant.model = t),
             Field::AssistantEndpoint => self.set(|c| c.assistant.endpoint = t),
+            Field::AssistantKey if !t.is_empty() => {
+                let provider = format!("{:?}", self.st.cfg.assistant.provider).to_lowercase();
+                match smooth_platform::cred::write(&provider, &t) {
+                    Ok(()) => {
+                        self.st.drafts.insert(f, TextBox::default());
+                        self.say(tr("API key saved securely"), "");
+                    }
+                    Err(error) => self.say(tr("Could not save API key"), &error.to_string()),
+                }
+            }
             _ => {}
         }
     }
