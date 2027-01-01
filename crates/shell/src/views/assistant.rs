@@ -19,30 +19,21 @@ pub fn island_draw(ui: &mut Ui) {
     let a = ui.p.area();
     let active = st.assistant_busy;
     let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f32());
-    let orb = rect(a.x + 12.0, a.cy() - 23.0, 46.0, 46.0);
     ui.card(a);
-
-    let pulse = if active { 1.0 + (t * 4.2).sin() * 0.08 } else { 1.0 };
-    for i in (0..4).rev() {
-        let phase = t * if active { 2.4 } else { 0.25 } + i as f32 * 0.9;
-        let radius = (7.0 + i as f32 * 4.5) * pulse;
-        ui.p.circle(orb.cx() + phase.cos() * i as f32 * 1.2, orb.cy() + phase.sin() * i as f32 * 1.2, radius, c.accent.alpha(0.06 + (3 - i) as f32 * 0.045));
-    }
-    ui.p.circle(orb.cx(), orb.cy(), 5.0, c.text.alpha(0.92));
-
-    let copy_x = orb.right() + 12.0;
-    ui.text("Lumidedive", rect(copy_x, a.y + 13.0, a.w - (copy_x - a.x) - 42.0, 20.0), 13.0, 650, c.text);
+    let copy_x = a.x + 16.0;
+    ui.text("Lumidedive", rect(copy_x, a.y + 13.0, a.w - (copy_x - a.x) - 112.0, 20.0), 13.0, 650, c.text);
     let status = if active { tr("Thinking") } else { st.assistant_reply.as_deref().filter(|reply| !reply.trim().is_empty()).unwrap_or(tr("Ready")) };
-    ui.text(status, rect(copy_x, a.y + 36.0, a.w - (copy_x - a.x) - 42.0, 19.0), 10.5, 400, c.dim);
+    ui.text(status, rect(copy_x, a.y + 36.0, a.w - (copy_x - a.x) - 112.0, 19.0), 10.5, 400, c.dim);
 
-    let wave_x = a.right() - 92.0;
+    // A Siri-like flowing voice waveform, not nested circles.
+    let wave_x = a.right() - 100.0;
     let wave_y = a.cy();
-    for i in 0..11 {
-        let phase = t * if active { 7.0 } else { 0.0 } + i as f32 * 0.78;
-        let height = if active { 5.0 + phase.sin().abs() * 16.0 } else { [5.0, 8.0, 5.0, 11.0, 6.0, 9.0, 4.0, 10.0, 6.0, 8.0, 5.0][i] };
-        ui.p.fill(rect(wave_x + i as f32 * 7.0, wave_y - height / 2.0, 3.0, height), 1.5, c.accent.alpha(if active { 0.82 } else { 0.48 }));
+    for i in 0..15 {
+        let phase = i as f32 * 0.47 - t * if active { 6.0 } else { 0.45 };
+        let height = if active { 7.0 + (phase.sin() * 0.5 + 0.5) * 25.0 } else { 6.0 + (phase.sin() * 0.5 + 0.5) * 8.0 };
+        ui.p.fill(rect(wave_x + i as f32 * 5.0, wave_y - height * 0.5, 2.5, height), 1.25, c.accent.alpha(if active { 0.86 } else { 0.58 }));
     }
-    ui.p.icon(g::MIC, rect(a.right() - 26.0, a.cy() - 11.0, 20.0, 22.0), 11.0, c.dim);
+    ui.p.icon(g::MIC, rect(a.right() - 22.0, a.cy() - 10.0, 18.0, 20.0), 10.0, c.dim);
 }
 
 pub fn size(_: &State, ctx: Ctx) -> (f32, f32) {
@@ -60,28 +51,13 @@ pub fn bubble(st: &State, area: (f32, f32)) -> smooth_core::Rect {
     };
     let w = 400.0_f32.min(area.0 - 24.0);
     let x = (st.assistant_at.0 - w / 2.0).clamp(12.0, (area.0 - w - 12.0).max(12.0));
-    let feature_top = features(area).0.y;
-    let y = (st.assistant_at.1 - h / 2.0).clamp(12.0, (feature_top - h - 18.0).max(12.0));
+    let y = (st.assistant_at.1 - h / 2.0).clamp(12.0, (area.1 - h - 12.0).max(12.0));
     rect(x, y, w, h)
 }
 
-/// Bottom quick-action dock shown only after the user opens the chat.
-pub fn features(area: (f32, f32)) -> (smooth_core::Rect, Vec<smooth_core::Rect>) {
-    let w = 680.0_f32.min(area.0 - 32.0).max(0.0);
-    let h = 132.0_f32.min(area.1 - 24.0).max(0.0);
-    let panel = rect((area.0 - w) / 2.0, (area.1 - h - 18.0).max(8.0), w, h);
-    let gap = 8.0;
-    let cell_w = ((w - 24.0 - gap * 3.0) / 4.0).max(0.0);
-    let cell_h = 42.0_f32.min((h - 47.0) / 2.0).max(0.0);
-    let buttons = (0..8).map(|i| rect(panel.x + 12.0 + (i % 4) as f32 * (cell_w + gap), panel.y + 32.0 + (i / 4) as f32 * (cell_h + 6.0), cell_w, cell_h)).collect();
-    (panel, buttons)
-}
-
-/// Only the input card and the actual quick-action buttons intercept clicks.
+/// Only the AI chat card intercepts clicks; task shortcuts belong to Dynamic Island.
 pub fn hit_regions(st: &State, area: (f32, f32)) -> Vec<smooth_core::Rect> {
-    let mut regions = vec![bubble(st, area)];
-    regions.extend(features(area).1);
-    regions
+    vec![bubble(st, area)]
 }
 
 fn flow(phase: f32, alpha: f32) -> Vec<(f32, smooth_core::color::Color)> {
@@ -112,23 +88,6 @@ pub fn draw(ui: &mut Ui) {
     ui.field(field, Field::Assistant, tr("Ask Lumidedive…"), Some(g::ASSISTANT), 14.0);
     ui.icon_button(rect(a.right() - 74.0, field.y, 34.0, 44.0), g::CAMERA, if ui.st.assistant_screenshot_confirm { tr("Cancel") } else { tr("Screenshot") }, Act::AssistantObserve);
     ui.icon_button(rect(a.right() - 38.0, field.y, 38.0, 44.0), g::PLAY, tr("Send"), Act::Submit(Field::Assistant));
-
-    let (dock, buttons) = features((area.w, area.h));
-    ui.card(dock);
-    ui.text(tr("Quick settings"), rect(dock.x + 14.0, dock.y + 8.0, dock.w - 28.0, 18.0), 10.0, 600, c.dim);
-    let actions = [
-        (g::QR, tr("QR code"), What::Clips),
-        (g::COPY, tr("Clipboard"), What::Clips),
-        (g::PLAY, tr("Music"), What::Player),
-        (g::CALENDAR, tr("Calendar"), What::Calendar),
-        (g::TODO, tr("To do"), What::Home),
-        (g::CODE, tr("Terminal"), What::Terminal),
-        (g::SETTINGS, tr("Quick settings"), What::Quick(Quick::Main)),
-        (g::CAMERA, tr("Screenshot"), What::Shot),
-    ];
-    for (r, (icon, label, what)) in buttons.into_iter().zip(actions) {
-        ui.button(r, Some(icon), label, Kind::Quiet, Act::Open(what));
-    }
 
     if ui.st.assistant_screenshot_confirm {
         ui.text("A screenshot will be sent to the selected AI provider. It may be logged or used to improve services.", rect(a.x, field.bottom() + 8.0, a.w - 8.0, 44.0), 11.0, 400, c.dim);

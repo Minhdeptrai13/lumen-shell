@@ -6,7 +6,7 @@ use smooth_core::rect;
 use smooth_platform::media::Cmd;
 
 const W: f32 = 700.0;
-const H: f32 = 342.0;
+const H: f32 = 390.0;
 
 pub fn size(_st: &State, ctx: Ctx) -> (f32, f32) {
     (W.min(ctx.w - 24.0), H.min(ctx.h - 24.0))
@@ -90,13 +90,22 @@ pub fn draw(ui: &mut Ui) {
     }
 
     a.cut_top(7.0);
-    let tools = a.cut_top(42.0);
+    let tools = a.cut_top(78.0);
     let gap = 7.0;
     let item_w = (tools.w - gap * 3.0) / 4.0;
-    for (i, (icon, label, what)) in
-        [(g::CALENDAR, tr("Calendar"), What::Calendar), (g::TODO, tr("To do"), What::Home), (g::SUN, tr("Weather"), What::Weather), (g::CODE, tr("Terminal"), What::Terminal)].into_iter().enumerate()
-    {
-        let r = rect(tools.x + i as f32 * (item_w + gap), tools.y, item_w, tools.h);
+    let row_h = 35.0;
+    let actions = [
+        (g::QR, tr("QR code"), What::Clips),
+        (g::COPY, tr("Clipboard"), What::Clips),
+        (g::PLAY, tr("Music"), What::Player),
+        (g::CALENDAR, tr("Calendar"), What::Calendar),
+        (g::TODO, tr("To do"), What::Home),
+        (g::CODE, tr("Terminal"), What::Terminal),
+        (g::SETTINGS, tr("Quick settings"), What::Quick(Quick::Main)),
+        (g::CAMERA, tr("Screenshot"), What::Shot),
+    ];
+    for (i, (icon, label, what)) in actions.into_iter().enumerate() {
+        let r = rect(tools.x + (i % 4) as f32 * (item_w + gap), tools.y + (i / 4) as f32 * (row_h + 6.0), item_w, row_h);
         ui.button(r, Some(icon), label, Kind::Quiet, Act::Open(what));
     }
 }
