@@ -2569,7 +2569,10 @@ impl App {
                 revealed: self.revealed == Some(id),
                 used: called || panel == Some(false) && !shot || panel.is_none() && menu,
                 middle: panel == Some(true) || cargo || s.card(&self.st).is_some() || self.shown.picker.as_ref().is_some_and(|p| p.monitor == id),
-                news: (self.st.cfg.pill.detached && !self.st.pill_away(id) && !matches!(self.panel(), Some(What::Settings(_) | What::Welcome(_) | What::Switcher))) || pointed || shot || self.news(id, full),
+                news: (self.st.cfg.pill.detached && !self.st.pill_away(id) && !matches!(self.panel(), Some(What::Settings(_) | What::Welcome(_) | What::Switcher)))
+                    || pointed
+                    || shot
+                    || self.news(id, full),
             });
             if s.side != side {
                 let from = self.along(&self.screens[n]);
