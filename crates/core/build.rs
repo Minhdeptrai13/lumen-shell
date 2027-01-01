@@ -18,7 +18,14 @@ fn main() {
     let write = |name: String, what: &[u8]| fs::write(Path::new(&out).join(name), what).expect("the packed languages can be written");
     let mut files: Vec<_> = fs::read_dir("src/lang").expect("src/lang").flatten().map(|f| f.path()).filter(|p| p.extension().is_some_and(|x| x == "txt")).collect();
     files.sort();
-    let files: Vec<_> = files.iter().map(|p| (p.file_stem().unwrap_or_default().to_string_lossy(), fs::read_to_string(p).expect("a language is UTF-8"))).collect();
+    let files: Vec<_> = files
+        .iter()
+        .map(|p| {
+            let text = fs::read_to_string(p).expect("a language is UTF-8");
+            assert!(!text.contains('\u{FFFD}'), "{}: the language file contains U+FFFD", p.display());
+            (p.file_stem().unwrap_or_default().to_string_lossy(), text)
+        })
+        .collect();
 
     let mut keys = vec![];
     let mut seen = HashSet::new();

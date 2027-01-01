@@ -1042,58 +1042,22 @@ fn assistant(l: &mut List) {
                     if c.assistant.endpoint.is_empty() {
                         c.assistant.endpoint = provider.default_endpoint().into();
                     }
-                    c.assistant.model.clear();
                 }) as Change,
             )
         }),
     );
-    // Model selection: searchable dropdown with manual input
-    let model_label = if cfg.provider == smooth_core::assistant::Provider::LumidediveFree { tr("Model (free)") } else { tr("Model") };
-    let model_sub = if cfg.provider == smooth_core::assistant::Provider::LumidediveFree { Some(tr("Lumidedive only uses free Kilo Gateway models")) } else { None };
-    // Build model items: free models for Lumidedive, plus manual entry for others
-    let models: Vec<(&str, bool, Rc<dyn Change>)> = if cfg.provider == smooth_core::assistant::Provider::LumidediveFree {
-        // Lumidedive free models - label free ones
-        let free_models = ["x-ai/grok-4.1-fast:free", "google/gemini-2.5-flash:free", "deepseek/deepseek-r1:free", "meta-llama/llama-3.3-70b-instruct:free"];
-        free_models
-            .iter()
-            .map(|m| {
-                let is_free = m.ends_with(":free");
-                (*m, is_free, Rc::new(move |c: &mut Config| c.assistant.model = m.into()) as Change)
-            })
-            .collect()
+    if cfg.provider == smooth_core::assistant::Provider::LumidediveFree {
+        let models = ["x-ai/grok-4.1-fast:free", "google/gemini-2.5-flash:free", "deepseek/deepseek-r1:free", "meta-llama/llama-3.3-70b-instruct:free"];
+        let items = models.map(|m| (m, cfg.model.is_empty() && m == models[0] || cfg.model == m, Rc::new(move |c: &mut Config| c.assistant.model = m.into()) as Change));
+        l.pick(tr("Free model"), tr("Lumidedive only uses free Kilo models"), &items);
     } else {
-        // For other providers, show current model with manual entry option
-        let current = if !cfg.model.is_empty() { Some(cfg.model.as_str()) } else { None };
-        // We'll use a field for manual entry instead of a fixed list
-        vec![]
-    };
-    l.pick(model_label, model_sub.unwrap_or_else(|| tr("Enter model ID manually")), &models.map(|(name, on, change)| (name.to_string(), *on, change.clone())));
-    // If not Lumidedive, show model field for manual entry
-    if cfg.provider != smooth_core::assistant::Provider::LumidediveFree {
-        l.field(tr("Model"), tr("Name known by the provider or custom model ID"), Field::AssistantModel, &cfg.model);
+        l.field(tr("Model"), tr("Name known by the provider"), Field::AssistantModel, &cfg.model);
     }
     l.field(tr("Endpoint"), tr("HTTPS endpoint; used only when sending a request"), Field::AssistantEndpoint, &cfg.endpoint);
-    // Always show API key field, stored securely in Windows Credential Manager
-    l.field(tr("API key"), tr("Stored securely in Windows Credential Manager"), Field::AssistantKey, "");
-    // Connection test button
-    if let Some(err) = test_connection() {
-        l.note(&tr(&format!("Lỗi kết nối: {}", err)));
+    if cfg.provider.needs_key() {
+        l.field(tr("API key"), tr("Stored securely in Windows Credential Manager"), Field::AssistantKey, "");
     }
     l.toggle(tr("Voice"), tr("Listening and speaking are opt-in and start only when requested"), cfg.voice, |c| c.assistant.voice ^= true);
-}
-
-// Simple connection test - checks if endpoint is valid
-fn test_connection() -> Option<String> {
-    let endpoint = cfg.endpoint.trim();
-    if endpoint.is_empty() {
-        return Some("Endpoint is empty".into());
-    }
-    // Basic URL validation - must start with http:// or https://
-    if !endpoint.starts_with("http://") && !endpoint.starts_with("https://") {
-        return Some("Endpoint must start with http:// or https://".into());
-    }
-    // For now, just validate the format; actual API key check is done in platform web
-    None
 }
 
 fn quick(l: &mut List) {

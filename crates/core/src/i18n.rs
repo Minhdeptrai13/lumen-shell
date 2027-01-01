@@ -774,6 +774,7 @@ mod tests {
             let c = l.texts();
             let mut lines = HashSet::new();
             let file = std::fs::read_to_string(format!("{}/src/lang/{}.txt", env!("CARGO_MANIFEST_DIR"), l.code)).unwrap();
+            assert!(!file.contains('\u{FFFD}'), "{}: the catalog contains U+FFFD", l.code);
             for line in file.lines().filter(|l| !l.starts_with('@')) {
                 let (key, value) = line.split_once(" = ").expect("invalid translation entry");
                 assert!(lines.insert(key), "{}: duplicate key: {key}", l.code);
@@ -792,5 +793,37 @@ mod tests {
             let (a, b): (HashSet<_>, HashSet<_>) = (c.forms.keys().collect(), first.forms.keys().collect());
             assert_eq!(a, b, "{}: not the same forms as {}", l.code, "pl");
         }
+    }
+    #[test]
+    fn sources_are_utf8_without_replacement_characters() {
+        // Every source we ship is UTF-8, and none of them may carry the replacement character that a
+        // bad decode leaves behind: it reaches the screen as a broken glyph in the assistant and elsewhere.
+        let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().expect("the crates directory").to_path_buf();
+        let mut checked = 0;
+        for crate_dir in std::fs::read_dir(&crates).expect("crates") {
+            let src = crate_dir.expect("entry").path().join("src");
+            if !src.is_dir() {
+                continue;
+            }
+            let mut stack = vec![src];
+            while let Some(dir) = stack.pop() {
+                for entry in std::fs::read_dir(&dir).unwrap_or_else(|e| panic!("{}: {e}", dir.display())) {
+                    let path = entry.expect("entry").path();
+                    if path.is_dir() {
+                        stack.push(path);
+                        continue;
+                    }
+                    let wanted = matches!(path.extension().and_then(|e| e.to_str()), Some("rs" | "txt" | "toml" | "json" | "md"));
+                    if !wanted {
+                        continue;
+                    }
+                    let bytes = std::fs::read(&path).expect("source file");
+                    let text = std::str::from_utf8(&bytes).unwrap_or_else(|e| panic!("{} is not UTF-8: {e}", path.display()));
+                    assert!(!text.contains('\u{FFFD}'), "{} contains U+FFFD", path.display());
+                    checked += 1;
+                }
+            }
+        }
+        assert!(checked > 50, "only {checked} source files checked");
     }
 }
