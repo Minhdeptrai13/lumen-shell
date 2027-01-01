@@ -80,7 +80,7 @@ pub fn post(url: &str, headers: &[(&str, &str)], body: &[u8]) -> Result<Vec<u8>>
             out.extend_from_slice(&b[..n as usize]);
         }
         if !(200..300).contains(&code) {
-            return Err(Error::new(status(code), String::from_utf8_lossy(&out).into_owned()));
+            return Err(Error::new(status(code), &String::from_utf8_lossy(&out)));
         }
         Ok(out)
     }

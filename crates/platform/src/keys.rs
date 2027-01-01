@@ -610,7 +610,7 @@ unsafe extern "system" fn mouse_hook(code: i32, w: WPARAM, l: LPARAM) -> LRESULT
                 let mut result = 0usize;
                 let count = SendMessageTimeoutW(root, 0x1032, WPARAM(0), LPARAM(0), SMTO_NORMAL, 20, Some(&mut result));
                 if count.0 != 0 && result == 0 {
-                    thread_local! { static LAST: RefCell<(i32, i32, u32)> = RefCell::new((0, 0, 0)); }
+                    thread_local! { static LAST: RefCell<(i32, i32, u32)> = const { RefCell::new((0, 0, 0)) }; }
                     let ok = LAST.with_borrow_mut(|last| {
                         let now = m.time;
                         let dx = (m.pt.x - last.0).abs();
