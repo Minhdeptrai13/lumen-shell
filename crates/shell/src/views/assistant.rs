@@ -30,8 +30,20 @@ pub fn draw(ui: &mut Ui) {
     // continuously; it speeds up while the provider is working.
     let notch = rect(top.x, top.y + 1.0, top.w, 38.0);
     ui.p.fill(notch, 18.0, rgb(0x111219).alpha(0.98));
-    let band = rect(notch.x + 16.0, notch.y + 5.0, 72.0, 4.0);
-    ui.p.fill_gradient(band, 2.0, &flow(phase), true);
+    let band = rect(notch.x + 14.0, notch.y + 4.0, 78.0, 30.0);
+    let colours = flow(phase);
+    ui.p.fill_gradient(rect(band.x, band.y + 9.0, band.w, 12.0), 6.0, &colours, true);
+    // A small, soft waveform makes the notch feel alive without pretending
+    // that text streaming is microphone or speech activity.
+    let bars = 13;
+    for i in 0..bars {
+        let x = band.x + 5.0 + i as f32 * 5.6;
+        let wave = (time * if ui.st.assistant_busy { 7.0 } else { 1.3 } + i as f32 * 0.73).sin().abs();
+        let height = if ui.st.assistant_busy { 5.0 + wave * 17.0 } else { 4.0 + wave * 5.0 };
+        let y = band.cy() - height / 2.0;
+        let color = colours[i * colours.len() / bars].1;
+        ui.p.fill(rect(x, y, 2.8, height), 1.4, color);
+    }
     let close = rect(a.right() - 32.0, top.y + 5.0, 28.0, 28.0);
     ui.icon_button(close, g::CLOSE, tr("Close"), Act::Close);
     ui.text(tr("Lumidedive"), rect(notch.x + 102.0, top.y - 1.0, a.w - 154.0, 23.0), 15.0, 650, c.text);

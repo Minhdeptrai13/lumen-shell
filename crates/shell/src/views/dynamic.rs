@@ -6,7 +6,7 @@ use smooth_core::rect;
 use smooth_platform::media::Cmd;
 
 const W: f32 = 700.0;
-const H: f32 = 294.0;
+const H: f32 = 342.0;
 
 pub fn size(_st: &State, ctx: Ctx) -> (f32, f32) {
     (W.min(ctx.w - 24.0), H.min(ctx.h - 24.0))
@@ -87,5 +87,16 @@ pub fn draw(ui: &mut Ui) {
     }
     if notifications == 0 {
         ui.text(tr("No notifications"), a.cut_top(24.0), 11.5, 400, c.faint);
+    }
+
+    a.cut_top(7.0);
+    let tools = a.cut_top(42.0);
+    let gap = 7.0;
+    let item_w = (tools.w - gap * 3.0) / 4.0;
+    for (i, (icon, label, what)) in
+        [(g::CALENDAR, tr("Calendar"), What::Calendar), (g::TODO, tr("To do"), What::Home), (g::SUN, tr("Weather"), What::Weather), (g::CODE, tr("Terminal"), What::Terminal)].into_iter().enumerate()
+    {
+        let r = rect(tools.x + i as f32 * (item_w + gap), tools.y, item_w, tools.h);
+        ui.button(r, Some(icon), label, Kind::Quiet, Act::Open(what));
     }
 }

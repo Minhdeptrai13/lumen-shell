@@ -98,7 +98,7 @@ pub fn place_of(st: &State, sh: &Shared, ctx: Ctx, p: &Panel, apps: Option<Rect>
     match &p.what {
         What::Settings(_) => layout::aside(ctx, s, st.settings_at).0,
         What::Dynamic => rect((ctx.w - s.0) / 2.0, 52.0, s.0, s.1),
-        What::Assistant => rect((ctx.w - s.0) / 2.0, 0.0, s.0, s.1),
+        What::Assistant => layout::at(st, ctx, p.from.x, p.from.y, s),
         What::Switcher if st.cfg.switcher.place == SwitcherAt::Bar => {
             let (edge, screen) = (st.cfg.bar.edge, (ctx.w, ctx.h));
             let middle = Seat { at: edge.turn(screen).0 / 2.0, ..Default::default() };
@@ -123,7 +123,7 @@ fn centred(st: &State, w: &What) -> bool {
     *w == What::Start && st.cfg.search.start_at == StartAt::Middle
 }
 pub fn in_the_middle(w: &What) -> bool {
-    matches!(w, What::Settings(_) | What::Welcome(_) | What::Switcher | What::Assistant | What::Terminal)
+    matches!(w, What::Settings(_) | What::Welcome(_) | What::Switcher | What::Terminal)
 }
 
 /// Room around the bar for its shadow, for magnified apps and for the light where the pointer calls it.
@@ -1637,6 +1637,17 @@ mod tests {
             st.cfg.bar.edge = edge;
             assert_eq!([What::Home, What::Quick(Quick::Main), What::Widget(Island::Cpu)].map(|w| grows_from(&st, &w)), [None; 3]);
         }
+    }
+    #[test]
+    fn lumidedive_is_a_bubble_at_its_invocation_point() {
+        let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None };
+        let st = State::new(Default::default(), look);
+        let sh = Gfx::fonts().unwrap();
+        let ctx = Ctx { apps: 0, monitor: 0, w: 1280.0, h: 720.0 };
+        let panel = Panel { what: What::Assistant, monitor: 0, from: rect(700.0, 330.0, 1.0, 1.0) };
+        let bubble = place_of(&st, &sh, ctx, &panel, None);
+        assert!(bubble.contains(700.0, 330.0), "{bubble:?}");
+        assert!(!in_the_middle(&What::Assistant));
     }
     #[test]
     fn a_pill_never_lies_on_what_is_open_beside_an_upright_bar() {
