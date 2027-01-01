@@ -38,7 +38,8 @@ pub fn mirrored(st: &State) -> bool {
 pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f32, f32))>) -> Vec<(Island, Rect)> {
     let bar = &st.cfg.bar;
     let (edge, margin) = (bar.edge, bar.distance);
-    let (width, grown) = (edge.turn((ctx.w, ctx.h)).0, grown.filter(|_| !edge.upright()));
+    let detached = st.cfg.pill.detached;
+    let (width, grown) = (edge.turn((ctx.w, ctx.h)).0, grown.filter(|(i, _)| detached && *i == Island::Pill || !edge.upright()));
     let order: Vec<_> = st.islands_on(ctx.monitor).collect();
     let at = |i: Island| order.iter().position(|o| *o == i).unwrap_or(0);
     let from_pill = |i: Island| at(i).abs_diff(at(Island::Pill));
@@ -49,13 +50,17 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
     let mut items: Vec<_> = order.iter().map(|i| Item { kind: *i, w: if *i == Island::Apps { 0.0 } else { long(*ctx, *i) } }).collect();
     // Keep the user's position in the order even when all favourite apps are closed.
     items.retain(|i| i.kind != Island::Tray || i.w > 0.0);
+    // A detached Dynamic Island is drawn at the top centre, outside the taskbar row.
+    if detached {
+        items.retain(|i| i.kind != Island::Pill);
+    }
     // A panel that grows out of the pill brings it back while it is open.
     if (st.pill_away(ctx.monitor) && grown.is_none_or(|g| g.0 != Island::Pill)) || tells_beside(st, ctx.monitor) {
         items.retain(|i| i.kind != Island::Pill);
     }
     // The apps take what the others leave.
     let always = if bar.recycle_bin { 2.0 } else { 1.0 } * bar::SLOT;
-    let owner = grown.map(|(i, _)| i);
+    let owner = grown.map(|(i, _)| i).filter(|i| !detached || *i != Island::Pill);
     let (n, titles) = (st.tasks_on(ctx.monitor).len(), bar::titles(st, *ctx).1);
     loop {
         let others: f32 = items.iter().filter(|i| i.kind != Island::Apps).map(|i| i.w + GAP).sum();
@@ -76,7 +81,7 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
     }
     let [left, middle, right] = Bar::ZONES.map(|z| items.iter().filter(|i| bar.zone(i.kind) == Some(z)).copied().collect::<Vec<_>>());
     let mut placed = rows([&left, &middle, &right], width, GAP, margin);
-    if let Some((i, s)) = grown {
+    if let Some((i, s)) = grown.filter(|(i, _)| !detached || *i != Island::Pill) {
         // A panel stays over its island. At an end of the bar it opens towards the middle, and next to the pill away from that.
         let hold = match bar.zone(i) {
             Some(Zone::Left) => 0.0,
@@ -101,12 +106,17 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
         (p.kind, edge.place((ctx.w, ctx.h), Seat { at: p.x, len: p.w, off: margin + (bar::PILL_H - rest) / 2.0, deep }))
     };
     let mut out: Vec<_> = placed.into_iter().map(place).collect();
-    if edge.upright() && !st.pill_away(ctx.monitor) {
+    if !detached && edge.upright() && !st.pill_away(ctx.monitor) {
         lay_pill(st, sh, *ctx, &mut out);
     }
     if mirrored(st) {
         // Up to here all counts from where the bar begins, which is the right end.
         out.iter_mut().for_each(|p| p.1 = p.1.mirror(ctx.w));
+    }
+    if detached && order.contains(&Island::Pill) && !st.pill_away(ctx.monitor) && !tells_beside(st, ctx.monitor) {
+        let (w, h) = grown.filter(|(i, _)| *i == Island::Pill).map_or_else(|| (bar::size(st, sh, *ctx, Island::Pill).0, bar::pill_height(st, ctx.monitor)), |(_, size)| size);
+        // Flush with the top edge, like the notch it stands for.
+        out.push((Island::Pill, rect(((ctx.w - w) / 2.0).round(), 0.0, w, h)));
     }
     out
 }
@@ -166,6 +176,9 @@ pub fn no_room(st: &State, sh: &Shared, mut ctx: Ctx) -> Vec<Island> {
 pub fn alone(st: &State, ctx: Ctx, len: f32) -> f32 {
     let whole = st.cfg.bar.edge.turn((ctx.w, ctx.h)).0;
     let far = (whole - st.cfg.bar.distance - len).floor();
+    if st.cfg.pill.detached {
+        return ((whole - len) / 2.0).round();
+    }
     match st.cfg.bar.zone(Island::Pill) {
         Some(Zone::Left) => {
             if mirrored(st) {
@@ -186,6 +199,9 @@ pub fn alone(st: &State, ctx: Ctx, len: f32) -> f32 {
 }
 /// Keep an open panel where it is although its row has become wider or narrower.
 pub fn hold(st: &State, ctx: Ctx, places: &mut Vec<(Island, Rect)>, i: Island, x: f32) {
+    if i == Island::Pill && st.cfg.pill.detached {
+        return;
+    }
     let zone = |k: Island| st.cfg.bar.zone(k);
     // From where the row begins, and back again.
     let from = |x: f32, w: f32| if mirrored(st) { ctx.w - x - w } else { x };
@@ -210,6 +226,13 @@ pub fn popover(st: &State, ctx: Ctx, from: Rect, size: (f32, f32)) -> Rect {
     edge.place((ctx.w, ctx.h), Seat { at, len, off: inset, deep })
 }
 
+/// The same below `from`, for a panel that grows down from the top-notch Dynamic Island.
+pub fn below(from: Rect, s: (f32, f32), gap: f32, ctx: Ctx) -> Rect {
+    let (w, h) = s;
+    let x = (from.cx() - w / 2.0).clamp(MARGIN, (ctx.w - w - MARGIN).max(MARGIN));
+    let y = from.bottom() + gap;
+    within(ctx, rect(x, y, w, h))
+}
 /// A panel of size `s` that floats next to `from`, away from the edge.
 pub fn above(st: &State, ctx: Ctx, from: Rect, s: (f32, f32), gap: f32) -> Rect {
     let (edge, screen) = (st.cfg.bar.edge, (ctx.w, ctx.h));
@@ -259,7 +282,37 @@ mod tests {
     use smooth_platform::stats::{Disk, Stats};
     fn screen(w: f32, h: f32) -> (Ctx, State) {
         let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None };
-        (Ctx { apps: 0, monitor: 0, w, h }, State::new(Default::default(), look))
+        // The original layout tests describe the pill docked in the taskbar; detached mode
+        // has tests of its own below.
+        let mut cfg = smooth_core::config::Config::default();
+        cfg.pill.detached = false;
+        (Ctx { apps: 0, monitor: 0, w, h }, State::new(cfg, look))
+    }
+    #[test]
+    fn detached_island_lives_at_the_top_centre() {
+        let sh = shared();
+        let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None };
+        let mut st = State::new(Default::default(), look);
+        assert!(st.cfg.pill.detached, "the notch is the default");
+        for w in [1920.0, 1366.0, 1080.0] {
+            for edge in Edge::ALL.iter().copied() {
+                st.cfg.bar.edge = edge;
+                let mut ctx = Ctx { apps: 0, monitor: 0, w, h: 900.0 };
+                let row = islands(&st, &sh, &mut ctx, None);
+                let (_, pill) = row.iter().find(|(i, _)| *i == Island::Pill).expect("notch is always shown");
+                assert!((pill.cx() - w / 2.0).abs() <= 1.0 && pill.y == 0.0, "{edge:?}: {pill:?}");
+                // The rest of the taskbar is untouched: only the pill leaves the edge row.
+                for (kind, r) in &row {
+                    if *kind != Island::Pill {
+                        assert_ne!((r.cx(), r.y), (pill.cx(), pill.y));
+                    }
+                }
+                let grown = islands(&st, &sh, &mut ctx, Some((Island::Pill, (456.0, 500.0))));
+                let panel = grown.iter().find(|(i, _)| *i == Island::Pill).unwrap().1;
+                assert_eq!((panel.w, panel.h), (456.0, 500.0));
+                assert!(panel.x >= MARGIN && panel.right() <= w - MARGIN && panel.y == 0.0);
+            }
+        }
     }
     fn shared() -> Shared {
         Gfx::fonts().unwrap()

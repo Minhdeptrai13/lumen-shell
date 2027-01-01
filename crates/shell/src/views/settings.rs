@@ -401,6 +401,7 @@ fn keys_of(p: Page) -> &'static [&'static str] {
             "status.devices",
             "status.keyboard",
             "status.keyboard_pill",
+            "pill.detached",
             "pill.at_rest",
             "pill.brightness",
             "pill.changes",
@@ -878,6 +879,7 @@ fn pill(l: &mut List) {
     let st = l.ui.st;
     let cfg = &st.cfg;
     l.section(tr("Pill"));
+    l.toggle(tr("Dynamic Island at the top"), tr("Keep the pill at the top centre as a notch, separate from the taskbar"), cfg.pill.detached, |c| c.pill.detached ^= true);
     let rests = at_rest();
     let widest = rests.iter().map(|r| l.ui.p.measure(r.1, 13.0, 600)).fold(0.0, f32::max);
     let label = rests.iter().find(|r| r.0 == cfg.pill.at_rest).map_or("", |r| r.1);

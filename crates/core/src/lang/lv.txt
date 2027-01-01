@@ -953,3 +953,5 @@ km/h = km/h
 20 s = 20 s
 Auto = Auto
 Every app = Visas lietotnes
+Dynamic Island at the top = Dynamic Island at the top
+Keep the pill at the top centre as a notch, separate from the taskbar = Keep the pill at the top centre as a notch, separate from the taskbar

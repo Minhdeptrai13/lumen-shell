@@ -107,8 +107,10 @@ pub fn place_of(st: &State, sh: &Shared, ctx: Ctx, p: &Panel, apps: Option<Rect>
         What::StartFolder(_) => p.from.center(s.0, s.1),
         What::Note => p.from,
         What::Menu(_) => layout::at(st, ctx, p.from.x, p.from.y, s),
+        What::Tip(_) if st.cfg.pill.detached && p.from.y < ctx.h / 2.0 => layout::below(p.from, s, 8.0, ctx),
         // Magnified apps reach above the bar.
         What::Tip(_) => layout::above(st, ctx, p.from, s, if apps.is_some_and(|a| a.contains(p.from.cx(), p.from.cy())) { 19.0 } else { 9.0 }),
+        _ if st.cfg.pill.detached && panel_owner(&p.what) == Some(Island::Pill) => layout::below(p.from, s, 10.0, ctx),
         w if floats(st, w) => layout::popover(st, ctx, p.from, s),
         _ => layout::above(st, ctx, p.from, s, 10.0),
     }
@@ -538,7 +540,7 @@ impl Overlay {
         if self.side != Side::Gone {
             for (i, s) in &self.bar {
                 // A panel, a message that reaches out of the strip and what hangs on the pointer have glass of their own.
-                let flat = matches!(s.what, What::Island(_)) && self.edge.turn((s.rect.w, s.rect.h)).1 <= views::bar::PILL_H && held != Some(*i);
+                let flat = matches!(s.what, What::Island(_)) && !(st.cfg.pill.detached && *i == Island::Pill) && self.edge.turn((s.rect.w, s.rect.h)).1 <= views::bar::PILL_H && held != Some(*i);
                 s.glass.bare(whole && flat, time)?;
             }
         }
@@ -609,7 +611,11 @@ impl Overlay {
         self.depth = layout::strip(st);
         if self.whole(st) {
             let (x, y) = edge.inward(-layout::sink(st));
-            for (_, r) in places.iter_mut().filter(|p| edge.upright() || p.1.h <= views::bar::PILL_H) {
+            for (i, r) in places.iter_mut().filter(|p| edge.upright() || p.1.h <= views::bar::PILL_H) {
+                // The detached island sits flush with the top edge, not in the bar's strip.
+                if st.cfg.pill.detached && *i == Island::Pill {
+                    continue;
+                }
                 *r = r.offset(x, y);
             }
         }
@@ -1048,6 +1054,10 @@ impl Overlay {
     /// have all of their corner.
     fn to_the_edge(&self, st: &State, i: Island, r: Rect) -> Rect {
         let (screen, margin) = ((self.ctx.w, self.ctx.h), st.cfg.bar.distance + 1.0);
+        // A detached island is already at its edge, and is not stretched down over the taskbar.
+        if st.cfg.pill.detached && i == Island::Pill {
+            return r;
+        }
         let (s, whole) = (self.seat(r), self.edge.turn(screen).0);
         let (mut from, mut to, mut deep) = (s.at, s.end(), s.off + s.deep / 2.0);
         if i == Island::Pill && self.edge.upright() {
@@ -1410,7 +1420,7 @@ impl Overlay {
     }
     /// Cover no more of the screen than what is drawn needs. Whoever lets you pick a window, like the Snipping Tool,
     /// takes the topmost one under the pointer, and would find nothing but ours. Returns when to look again.
-    fn fit(&mut self, now: Instant) -> Option<Instant> {
+    fn fit(&mut self, st: &State, now: Instant) -> Option<Instant> {
         let open = [&self.pop, &self.sheet, &self.menu, &self.note, &self.tip, &self.cargo].into_iter().any(|s| s.is_some())
             || self.bar.iter().any(|b| !matches!(b.1.what, What::Island(_)))
             || !self.leaving.is_empty()
@@ -1419,8 +1429,9 @@ impl Overlay {
             || self.held.is_some()
             || self.target.iter().flatten().any(|f| f.at().is_some());
         let furthest = self.bar.iter().map(|b| self.seat(b.1.rect).far()).fold(self.depth, f32::max);
-        let rest = (!open).then(|| ((furthest + REACH) * self.scale).ceil() as i32);
         let full = if self.edge.upright() { self.m.w } else { self.m.h };
+        // A notch at the top and a taskbar at the bottom need one surface that reaches both.
+        let rest = (!open && !st.cfg.pill.detached).then(|| ((furthest + REACH) * self.scale).ceil() as i32);
         let left = self.bar.iter().map(|b| b.1.glass.left(now)).max().unwrap_or_default();
         let h = |still| smooth_core::layout::show_height(self.reach, rest, full, still);
         let (to, then) = (h(left.is_zero()), h(true));
@@ -1437,7 +1448,7 @@ impl Overlay {
         }
     }
     /// Finish what was scheduled. Returns when to look again.
-    pub fn tick(&mut self, now: Instant) -> Option<Instant> {
+    pub fn tick(&mut self, st: &State, now: Instant) -> Option<Instant> {
         let mut next: Option<Instant> = None;
         let mut soon = |t: Option<Instant>| {
             if let Some(t) = t {
@@ -1488,7 +1499,7 @@ impl Overlay {
             win::visible(self.show, false);
         }
         soon(self.hide_at);
-        soon(self.fit(now));
+        soon(self.fit(st, now));
         next
     }
     pub fn raise(&self) {

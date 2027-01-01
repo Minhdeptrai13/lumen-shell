@@ -950,3 +950,5 @@ km/h = কিমি/ঘ
 20 s = 20 সে
 Auto = অটো
 Every app = প্রতিটি অ্যাপ
+Dynamic Island at the top = Dynamic Island at the top
+Keep the pill at the top centre as a notch, separate from the taskbar = Keep the pill at the top centre as a notch, separate from the taskbar

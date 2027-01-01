@@ -1,6 +1,6 @@
 # Tiến độ
 
-## Giai đoạn hiện tại: 2 — Dynamic Island (đang thực hiện)
+## Giai đoạn hiện tại: 3 — Trợ lý AI (đang thực hiện)
 
 - Đã xác nhận `git` 2.53.0 và clone 5 repo tham khảo vào `refs/` (đã bị `.gitignore` loại khỏi Git).
 - Đã xem LICENSE, commit/release mới nhất và README/manifest của từng nguồn; ghi kết quả trong `RESEARCH.md`.
@@ -29,3 +29,5 @@
 - Đã thay nhận diện bằng icon bốn ô cửa sổ + tia sáng (source SVG và Windows ICO), cập nhật mark trong welcome/settings; CI run `53011159745` xanh.
 - Binary mới tải về `C:\Users\BinhMinh\Downloads\LumenShell-v2\lumen.exe`; chưa chạy app. Không sửa góc File Explorer vì Windows quản lý cửa sổ đó; không inject/hook vào Explorer.
 - Còn chờ số đo CPU/RAM do người dùng gửi và kiểm thử UI trên desktop trước khi chốt giai đoạn.
+- Đã tách pill thành Dynamic Island giả lập ở giữa mép trên, luôn nằm ngoài hàng taskbar; taskbar vẫn ở dưới. Có tùy chọn `pill.detached` (bật mặc định) trong Settings → Islands → Pill; panel bung xuống dưới notch, overlay phủ cả hai vùng để notch không bị cắt.
+- Test layout cũ giữ chế độ pill gắn taskbar; thêm test `detached_island_lives_at_the_top_centre` cho vị trí, kích thước và panel mở rộng trên nhiều độ rộng màn hình/Edge. Toàn bộ build/test được chạy trên GitHub Actions theo yêu cầu người dùng.

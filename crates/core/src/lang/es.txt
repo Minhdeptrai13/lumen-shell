@@ -954,3 +954,5 @@ km/h = km/h
 10 s = 10 s
 20 s = 20 s
 Auto = Automático
+Dynamic Island at the top = Dynamic Island at the top
+Keep the pill at the top centre as a notch, separate from the taskbar = Keep the pill at the top centre as a notch, separate from the taskbar

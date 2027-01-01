@@ -952,3 +952,5 @@ km/h = km/h
 10 s = 10 giây
 20 s = 20 giây
 Auto = Tự động
+Dynamic Island at the top = ??o ??ng ? m?p tr?n
+Keep the pill at the top centre as a notch, separate from the taskbar = Gi? vi?n thu?c ? gi?a m?p tr?n nh? m?t kh?c, t?ch kh?i thanh t?c v?

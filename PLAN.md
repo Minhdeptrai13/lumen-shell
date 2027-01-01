@@ -21,6 +21,7 @@
 - [x] Nối Home panel với media/lyrics, thông báo, timer/Pomodoro và stash clipboard (đã có trong mã nền; lyrics bật riêng).
 - [x] Bổ sung test xác nhận các widget Home chính bật mặc định và preset focus/timer.
 - [x] Ghi cơ chế scheduling demand-driven và quy trình đo idle CPU/RAM vào `PERF.md`; chưa ghi số đo giả.
+- [x] Dynamic Island giả lập tách khỏi taskbar, nằm giữa mép trên; có thể tắt trong Settings → Islands → Pill.
 - [ ] Chỉ điền số liệu benchmark thực tế sau khi người dùng gửi kết quả Windows desktop.
 
 ## Giai đoạn 3 — Trợ lý AI

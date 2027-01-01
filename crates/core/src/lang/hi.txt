@@ -947,3 +947,5 @@ km/h = किमी/घं
 20 s = 20 से
 Auto = स्वतः
 Every app = सभी ऐप्स
+Dynamic Island at the top = Dynamic Island at the top
+Keep the pill at the top centre as a notch, separate from the taskbar = Keep the pill at the top centre as a notch, separate from the taskbar
