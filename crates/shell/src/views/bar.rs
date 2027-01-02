@@ -5,7 +5,7 @@ use smooth_compose::painter::Shared;
 use smooth_compose::Align;
 use smooth_core::agents::{Maker, Phase};
 use smooth_core::bluetooth::{rings, DeviceKind};
-use smooth_core::color::{Color, Palette};
+use smooth_core::color::{rgb, Color, Palette};
 use smooth_core::config::{Ai, AtRest, Bar, Count, DateShows, Desks, Detail, DiskShows, Edge, GpuShows, Island, Marks, Meters, Percentage, Several, Showing, StartButton, Status, Symbol};
 use smooth_core::date::{countdown, minutes, Date};
 use smooth_core::feeds::Sky;
@@ -237,6 +237,10 @@ fn detail(st: &State, i: Island, monitor: isize) -> String {
 fn whole(st: &State, i: Island, monitor: isize) -> Option<(String, Act)> {
     let w = |s: &'static str| Some((tr(s).to_string(), Act::Toggle(What::Widget(i))));
     match i {
+        Island::Pill if st.assistant_armed => {
+            let text = st.assistant_reply.as_deref().filter(|answer| !answer.trim().is_empty()).unwrap_or(tr("Lumidedive"));
+            Some((text.chars().take(72).collect(), Act::Open(What::Assistant)))
+        }
         Island::Pill => Some(match st.pill(monitor) {
             Pill::Toast => super::note::whole(st.toast.as_ref()?),
             Pill::Agents => match st.busy_agents()[..] {
@@ -1219,6 +1223,10 @@ fn sung(ui: &mut Ui, st: &State, t: &smooth_platform::media::Track, r: Rect) {
     ui.center(&below, rect(r.x, 24.0, r.w, 15.0), 11.0, 400, ui.c.dim);
 }
 fn pill(f: &mut Flow, st: &State, ctx: Ctx) {
+    if st.assistant_armed {
+        assistant_pill(f, st);
+        return;
+    }
     let now = st.pill(ctx.monitor);
     let wide = if matches!(now, Pill::Volume | Pill::Light | Pill::Keyboard | Pill::Hint) {
         let mut below = Flow { ui: None, sh: f.sh, c: f.c, x: 0.0, h: f.h, down: false };
@@ -1228,6 +1236,52 @@ fn pill(f: &mut Flow, st: &State, ctx: Ctx) {
         0.0
     };
     says(f, st, ctx, now, wide);
+}
+
+/// The existing pill morphs into a compact AI island: a soft, orbiting Siri-like
+/// colour bloom on the left and the latest assistant text on the right.
+fn assistant_pill(f: &mut Flow, st: &State) {
+    let c = f.c;
+    f.gap(9.0);
+    f.add(38.0, |ui, r| {
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f32());
+        let speed = if st.assistant_busy { 3.2 } else { 0.8 };
+        let phase = now * speed;
+        let cx = r.cx();
+        let cy = r.cy();
+        ui.p.circle(cx, cy, 13.0, c.accent.alpha(0.08));
+        let colors = [0x36e4e4, 0x3988ff, 0x8a5cff, 0xf05fcf, 0xff9870, 0xffd36a];
+        for (i, color) in colors.into_iter().enumerate() {
+            let angle = phase + i as f32 * std::f32::consts::TAU / 6.0;
+            let radius = 7.0 + (angle * 1.7).sin() * 1.5;
+            let x = cx + angle.cos() * radius;
+            let y = cy + angle.sin() * radius * 0.72;
+            let tint = rgb(color);
+            ui.p.circle(x, y, 4.0, tint.alpha(0.12));
+            ui.p.circle(x, y, 2.1, tint.alpha(0.92));
+        }
+    });
+    f.gap(6.0);
+    let answer = st.assistant_reply.as_deref().map(str::trim).filter(|answer| !answer.is_empty());
+    let first = if st.assistant_busy {
+        tr("Thinking").to_string()
+    } else if let Some(answer) = answer {
+        let line = answer.lines().next().unwrap_or(answer).trim();
+        let clipped: String = line.chars().take(34).collect();
+        if line.chars().count() > 34 {
+            format!("{clipped}…")
+        } else {
+            clipped
+        }
+    } else {
+        tr("Ready").to_string()
+    };
+    f.add(210.0, |ui, r| {
+        ui.text(&first, rect(r.x, r.y + 5.0, r.w, 18.0), 12.5, 600, c.text);
+        let sub = if answer.is_some() && !st.assistant_busy { "Lumidedive" } else { "Alt+A · Lumidedive" };
+        ui.text(sub, rect(r.x, r.y + 24.0, r.w, 15.0), 10.5, 400, c.dim);
+    });
+    f.gap(12.0);
 }
 /// What comes up only for a moment stays as `wide` as what was there, as far as it can, so that the neighbours keep their places.
 fn says(f: &mut Flow, st: &State, ctx: Ctx, what: Pill, wide: f32) {
@@ -1713,6 +1767,20 @@ mod tests {
         use super::*;
         let st = State::new(Default::default(), plain());
         assert!(matches!(whole(&st, Island::Pill, 0), Some((_, Act::Toggle(What::Dynamic)))));
+    }
+
+    #[test]
+    fn alt_a_morphs_the_pill_into_the_ai_island() {
+        use super::*;
+        let gfx = smooth_compose::Gfx::fonts().unwrap();
+        let mut st = State::new(Default::default(), plain());
+        let ctx = crate::ui::tests::screen(1080.0);
+        let ordinary = size(&st, &gfx, ctx, Island::Pill).0;
+        st.assistant_armed = true;
+        assert!(matches!(whole(&st, Island::Pill, 0), Some((_, Act::Open(What::Assistant)))));
+        assert!(size(&st, &gfx, ctx, Island::Pill).0 > ordinary);
+        st.assistant_reply = Some("The answer is ready.".into());
+        assert!(whole(&st, Island::Pill, 0).unwrap().0.contains("The answer"));
     }
 
     #[test]

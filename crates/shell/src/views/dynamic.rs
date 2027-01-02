@@ -22,20 +22,7 @@ pub fn draw(ui: &mut Ui) {
     head.cut_right(8.0);
     let calendar = head.cut_right(34.0);
     ui.icon_button(calendar.center(30.0, 28.0), g::CALENDAR, tr("Calendar"), Act::Open(What::Calendar));
-    let siri = head.cut_right(48.0);
-    // Keep the assistant and greeting together in the Dynamic Island instead
-    // of opening a second, detached AI pill.
-    let greeting = super::bar::greeting(st);
-    ui.text(&format!("Lumidedive  ·  {greeting}"), head, 13.0, 600, c.text);
-    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f32());
-    let palette = [0x36e4e4, 0x3988ff, 0x8a5cff, 0xf05fcf, 0xff9870, 0xffd36a];
-    let spin = now * if st.assistant_busy { 3.8 } else { 0.45 };
-    for i in 0..palette.len() {
-        let angle = i as f32 * std::f32::consts::TAU / palette.len() as f32 + spin;
-        let radius = if st.assistant_busy { 8.0 } else { 6.0 };
-        let dot = rect(siri.cx() + angle.cos() * radius - 2.0, siri.cy() + angle.sin() * radius - 2.0, 4.0, 4.0);
-        ui.p.fill(dot, 2.0, smooth_core::color::rgb(palette[i]).alpha(if st.assistant_busy { 0.95 } else { 0.62 }));
-    }
+    ui.text(tr("Dynamic Island"), head, 16.0, 600, c.text);
     a.cut_top(10.0);
 
     let music = a.cut_top(58.0);

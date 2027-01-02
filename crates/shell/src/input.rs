@@ -768,14 +768,13 @@ impl App {
     }
 
     fn double_click(&mut self, sx: i32, sy: i32) {
-        // The global hook is intentionally dormant unless Alt+A has opened the
-        // assistant island. Ordinary double-clicks should remain ordinary.
+        // The global hook is intentionally dormant unless Alt+A has morphed
+        // the pill into its assistant state. Ordinary double-clicks stay ordinary.
         if !self.st.assistant_armed {
             return;
         }
         let Some(n) = self.screens.iter().position(|s| sx >= s.m.x && sx < s.m.x + s.m.w && sy >= s.m.y && sy < s.m.y + s.m.h) else { return };
         let (x, y) = self.screens[n].desktop_point(sx, sy);
-        self.st.assistant_armed = false;
         self.open(What::Assistant, Some(self.screens[n].m.id), Some(rect(x, y, 1.0, 1.0)));
     }
     /// What was pressed gives way and lights up at that point; `None` when it is let go.
@@ -1825,11 +1824,9 @@ impl App {
                 }
             }
             Key::Search => toggle(self, What::Start, false),
-            // Alt+A opens the Dynamic Island; double-click then invokes the chat.
+            // Alt+A morphs the existing Dynamic Island into its AI state.
             Key::Assistant => {
-                let closing = self.panel() == Some(&What::Dynamic);
-                self.st.assistant_armed = !closing;
-                toggle(self, What::Dynamic, false);
+                self.st.assistant_armed = !self.st.assistant_armed;
             }
             Key::Desktop => {
                 self.st.assistant_armed = false;

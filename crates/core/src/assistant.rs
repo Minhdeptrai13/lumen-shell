@@ -44,7 +44,7 @@ impl Provider {
     pub fn default_endpoint(self) -> &'static str {
         match self {
             Provider::Off => "",
-            Provider::LumidediveFree => "https://api.kilo.ai/api/gateway/v1",
+            Provider::LumidediveFree => "https://text.pollinations.ai/openai",
             Provider::KiloGateway => "https://api.kilo.ai/api/gateway/v1",
             Provider::OpenCode => "http://localhost:4096/v1",
             Provider::Gemini => "https://generativelanguage.googleapis.com/v1beta/openai",
@@ -241,7 +241,7 @@ mod tests {
         assert!(!Provider::LumidediveFree.needs_key());
         assert!(!Provider::Ollama.needs_key());
         assert!(Provider::KiloGateway.needs_key());
-        assert!(Provider::LumidediveFree.default_endpoint().ends_with("/api/gateway/v1"));
+        assert_eq!(Provider::LumidediveFree.default_endpoint(), "https://text.pollinations.ai/openai");
         assert!(Provider::OpenAi.default_endpoint().starts_with("https://"));
         assert!(Provider::Ollama.default_endpoint().starts_with("http://localhost"));
     }
