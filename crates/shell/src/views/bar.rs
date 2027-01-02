@@ -239,7 +239,7 @@ fn whole(st: &State, i: Island, monitor: isize) -> Option<(String, Act)> {
     match i {
         Island::Pill if st.assistant_armed => {
             let text = st.assistant_reply.as_deref().filter(|answer| !answer.trim().is_empty()).unwrap_or(tr("Lumidedive"));
-            Some((text.chars().take(72).collect(), Act::Open(What::Assistant)))
+            Some((text.chars().take(72).collect(), Act::None))
         }
         Island::Pill => Some(match st.pill(monitor) {
             Pill::Toast => super::note::whole(st.toast.as_ref()?),
@@ -1777,7 +1777,7 @@ mod tests {
         let ctx = crate::ui::tests::screen(1080.0);
         let ordinary = size(&st, &gfx, ctx, Island::Pill).0;
         st.assistant_armed = true;
-        assert!(matches!(whole(&st, Island::Pill, 0), Some((_, Act::Open(What::Assistant)))));
+        assert!(matches!(whole(&st, Island::Pill, 0), Some((_, Act::None))));
         assert!(size(&st, &gfx, ctx, Island::Pill).0 > ordinary);
         st.assistant_reply = Some("The answer is ready.".into());
         assert!(whole(&st, Island::Pill, 0).unwrap().0.contains("The answer"));

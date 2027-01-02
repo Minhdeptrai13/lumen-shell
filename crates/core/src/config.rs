@@ -1422,7 +1422,7 @@ impl Config {
             assistant: section(&t, "assistant"),
             tools: section(&t, "tools"),
         };
-        if c.assistant.provider == crate::assistant::Provider::LumidediveFree && c.assistant.endpoint.trim_end_matches('/').starts_with("https://api.kilo.ai/api/gateway") {
+        if c.assistant.provider == crate::assistant::Provider::LumidediveFree && c.assistant.endpoint.trim_end_matches('/').starts_with("https://api.kilo.ai/") {
             c.assistant.endpoint = "https://text.pollinations.ai/openai".into();
             c.assistant.model = "openai".into();
         }
@@ -1568,12 +1568,12 @@ mod tests {
         assert_eq!(c.assistant.model, "openai");
     }
     #[test]
-    fn old_free_gateway_moves_to_the_tested_free_endpoint() {
+    fn old_kilo_free_endpoint_moves_to_the_tested_free_endpoint() {
         let c = Config::parse(
             r#"
             [assistant]
             provider = "lumidedive-free"
-            endpoint = "https://api.kilo.ai/api/gateway"
+            endpoint = "https://api.kilo.ai/v1"
             "#,
         );
         assert_eq!(c.assistant.endpoint, "https://text.pollinations.ai/openai");

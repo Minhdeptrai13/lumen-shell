@@ -421,7 +421,7 @@ unsafe extern "system" fn double_mouse(code: i32, w: WPARAM, l: LPARAM) -> LRESU
             if let Some((then, px, py)) = previous {
                 let dx = (x - px).abs();
                 let dy = (y - py).abs();
-                if now.wrapping_sub(then) <= GetDoubleClickTime() && dx <= GetSystemMetrics(SM_CXDOUBLECLK) / 2 && dy <= GetSystemMetrics(SM_CYDOUBLECLK) / 2 {
+                if now.wrapping_sub(then) <= GetDoubleClickTime() && dx <= GetSystemMetrics(SM_CXDOUBLECLK) && dy <= GetSystemMetrics(SM_CYDOUBLECLK) {
                     let host = DOUBLE_HOST.load(Ordering::Relaxed);
                     if host != 0 {
                         let _ = PostMessageW(Some(hwnd(host)), DOUBLE_CLICK, WPARAM(x as u32 as usize), LPARAM(y as isize));

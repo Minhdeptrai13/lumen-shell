@@ -259,6 +259,12 @@ mod tests {
     }
 
     #[test]
+    fn pollinations_openai_response_is_readable() {
+        let response = r#"{"id":"pllns_test","object":"chat.completion","model":"gpt-test","choices":[{"index":0,"message":{"role":"assistant","content":"OK"},"finish_reason":"stop"}]}"#;
+        assert_eq!(parse_response(Provider::LumidediveFree, response), Some("OK".into()));
+    }
+
+    #[test]
     fn openai_messages_keep_the_conversation_roles() {
         let body = openai_messages_body("gpt-test", &[("user".into(), "Hi".into()), ("assistant".into(), "Hello".into())]).unwrap();
         assert!(body.contains(r#""role":"user""#) && body.contains(r#""role":"assistant""#));

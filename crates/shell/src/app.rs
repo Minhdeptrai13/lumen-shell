@@ -898,8 +898,8 @@ impl App {
         match t {
             Tick::StartGroup => self.arm_start_group(),
             Tick::AssistantFlow => {
-                if self.panel() == Some(&What::Assistant) {
-                    self.dirty |= topic::VIEW;
+                if self.panel() == Some(&What::Assistant) || self.st.assistant_armed {
+                    self.dirty |= topic::VIEW | topic::PILL;
                     self.after(Tick::AssistantFlow, 40);
                 }
             }
@@ -1965,7 +1965,7 @@ impl App {
                     Ok(()) => self.say(tr("Connection successful"), ""),
                     Err(error) => self.say(tr("Connection failed"), &error),
                 }
-                self.dirty |= topic::VIEW;
+                self.dirty |= topic::VIEW | topic::PILL;
             }
             Msg::AssistantAnswer(result) => {
                 st.assistant_busy = false;
@@ -1975,7 +1975,7 @@ impl App {
                 };
                 st.assistant_messages.push(format!("Lumidedive: {answer}"));
                 st.assistant_reply = Some(answer);
-                self.dirty |= topic::VIEW;
+                self.dirty |= topic::VIEW | topic::PILL;
             }
             Msg::Loaded(None) => self.say(tr("That did not work"), tr("This file does not hold settings of Lumen Shell")),
             Msg::Loaded(Some(new)) => {
@@ -1996,7 +1996,7 @@ impl App {
             Msg::AssistantChunk(chunk) => {
                 if !chunk.is_empty() {
                     self.st.assistant_reply.get_or_insert_with(String::new).push_str(&chunk);
-                    self.dirty |= topic::VIEW;
+                    self.dirty |= topic::VIEW | topic::PILL;
                 }
             }
             Msg::TerminalChunk(chunk) => {

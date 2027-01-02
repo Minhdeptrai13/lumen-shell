@@ -259,6 +259,7 @@ impl App {
         self.st.drafts.insert(Field::Assistant, TextBox::default());
         self.st.assistant_busy = true;
         self.st.assistant_reply = None;
+        self.dirty |= crate::views::topic::PILL | crate::views::topic::VIEW;
         let messages: Vec<(String, String)> = self
             .st
             .assistant_messages

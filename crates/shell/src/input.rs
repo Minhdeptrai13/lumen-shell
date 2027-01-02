@@ -1827,6 +1827,10 @@ impl App {
             // Alt+A morphs the existing Dynamic Island into its AI state.
             Key::Assistant => {
                 self.st.assistant_armed = !self.st.assistant_armed;
+                self.dirty |= topic::PILL | topic::VIEW;
+                if self.st.assistant_armed {
+                    self.after(Tick::AssistantFlow, 0);
+                }
             }
             Key::Desktop => {
                 self.st.assistant_armed = false;
