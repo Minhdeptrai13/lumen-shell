@@ -15,8 +15,11 @@ pub fn island_size(ctx: Ctx) -> (f32, f32) {
 /// The small AI-only status pill shown by Alt+A; the regular Dynamic Island
 /// remains its own, separate panel.
 pub fn island_draw(ui: &mut Ui) {
+    island_in(ui, ui.p.area());
+}
+
+fn island_in(ui: &mut Ui, a: smooth_core::Rect) {
     let (st, c) = (ui.st, ui.c);
-    let a = ui.p.area();
     let active = st.assistant_busy;
     let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f32());
     ui.card(a);
@@ -51,7 +54,12 @@ pub fn bubble(st: &State, area: (f32, f32)) -> smooth_core::Rect {
     };
     let w = 400.0_f32.min(area.0 - 24.0);
     let x = (st.assistant_at.0 - w / 2.0).clamp(12.0, (area.0 - w - 12.0).max(12.0));
-    let y = (st.assistant_at.1 - h / 2.0).clamp(12.0, (area.1 - h - 12.0).max(12.0));
+    let mut y = (st.assistant_at.1 - h / 2.0).clamp(12.0, (area.1 - h - 12.0).max(12.0));
+    let island_x = (area.0 - ISLAND_W) / 2.0;
+    let overlaps_island = x < island_x + ISLAND_W && x + w > island_x && y < ISLAND_H;
+    if overlaps_island {
+        y = (ISLAND_H + 12.0).min((area.1 - h - 12.0).max(12.0));
+    }
     rect(x, y, w, h)
 }
 
@@ -60,26 +68,34 @@ pub fn hit_regions(st: &State, area: (f32, f32)) -> Vec<smooth_core::Rect> {
     vec![bubble(st, area)]
 }
 
-fn flow(phase: f32, alpha: f32) -> Vec<(f32, smooth_core::color::Color)> {
-    let colours = [rgb(0x36e4e4), rgb(0x3988ff), rgb(0x8a5cff), rgb(0xf05fcf), rgb(0xff9870)];
-    let mut stops: Vec<_> = colours.iter().enumerate().map(|(i, colour)| (((i as f32 / colours.len() as f32) + phase).fract(), colour.alpha(alpha))).collect();
-    stops.sort_by(|a, b| a.0.total_cmp(&b.0));
-    stops
+fn siri_wash(ui: &mut Ui, area: smooth_core::Rect, active: bool) {
+    let palette = [rgb(0x36e4e4), rgb(0x3988ff), rgb(0x8a5cff), rgb(0xf05fcf), rgb(0xff9870), rgb(0xffd36a)];
+    let alpha = if active { 0.22 } else { 0.13 };
+    let depth = 48.0_f32.min(area.w.min(area.h) * 0.08);
+    let across = 12;
+    for i in 0..across {
+        let color = palette[i * palette.len() / across].alpha(alpha);
+        let clear = color.alpha(0.0);
+        let left = area.w * i as f32 / across as f32;
+        let right = area.w * (i + 1) as f32 / across as f32;
+        let top = area.h * i as f32 / across as f32;
+        let bottom = area.h * (i + 1) as f32 / across as f32;
+        ui.p.fill_gradient(rect(left, 0.0, right - left + 1.0, depth), depth * 0.55, &[(0.0, color), (1.0, clear)], false);
+        ui.p.fill_gradient(rect(left, area.h - depth, right - left + 1.0, depth), depth * 0.55, &[(0.0, clear), (1.0, color)], false);
+        ui.p.fill_gradient(rect(0.0, top, depth, bottom - top + 1.0), depth * 0.55, &[(0.0, color), (1.0, clear)], true);
+        ui.p.fill_gradient(rect(area.w - depth, top, depth, bottom - top + 1.0), depth * 0.55, &[(0.0, clear), (1.0, color)], true);
+    }
 }
 
 pub fn draw(ui: &mut Ui) {
     let c = ui.c;
-    let time = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |t| t.as_secs_f32());
-    let phase = (time * if ui.st.assistant_busy { 0.24 } else { 0.07 }).fract();
     let area = ui.p.area();
-    let colors = flow(phase, if ui.st.assistant_busy { 0.62 } else { 0.36 });
 
-    // Siri's edge light frames the display, not the chat bubble.
-    let edge = if ui.st.assistant_busy { 26.0 } else { 17.0 };
-    ui.p.fill_gradient(rect(0.0, 0.0, area.w, edge), edge, &colors, true);
-    ui.p.fill_gradient(rect(0.0, area.h - edge, area.w, edge), edge, &colors, true);
-    ui.p.fill_gradient(rect(0.0, 0.0, edge, area.h), edge, &colors, false);
-    ui.p.fill_gradient(rect(area.w - edge, 0.0, edge, area.h), edge, &colors, false);
+    // Soft, translucent color washes fade inward from the display edges.
+    siri_wash(ui, area, ui.st.assistant_busy);
+
+    // Keep the compact Alt+A pill visible while the chat is open.
+    island_in(ui, rect((area.w - ISLAND_W) / 2.0, 0.0, ISLAND_W, ISLAND_H));
 
     let bubble = bubble(ui.st, (area.w, area.h));
     ui.card(bubble);
@@ -112,5 +128,13 @@ mod tests {
         st.assistant_at = (0.0, 0.0);
         let r = bubble(&st, (1920.0, 1080.0));
         assert_eq!((r.x, r.y), (12.0, 12.0));
+    }
+
+    #[test]
+    fn opening_chat_near_the_top_leaves_room_for_the_assistant_island() {
+        let mut st = State::new(Default::default(), smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None });
+        st.assistant_at = (960.0, 36.0);
+        let r = bubble(&st, (1920.0, 1080.0));
+        assert!(r.y >= ISLAND_H + 12.0, "{r:?}");
     }
 }

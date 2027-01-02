@@ -37,6 +37,54 @@ fn base64(bytes: &[u8]) -> String {
     out
 }
 
+fn assistant_error(error: impl ToString) -> String {
+    let error = error.to_string();
+    let lower = error.to_ascii_lowercase();
+    if lower.contains("<!doctype html") || lower.contains("<html") || lower.contains("<head") {
+        return tr("The provider returned an unreadable response").into();
+    }
+    if let Some(start) = error.find('{') {
+        if let Ok(value) = serde_json::from_str::<serde_json::Value>(&error[start..]) {
+            let message = value
+                .get("message")
+                .and_then(serde_json::Value::as_str)
+                .or_else(|| value.get("error").and_then(serde_json::Value::as_str))
+                .or_else(|| value.get("error").and_then(|error| error.get("message")).and_then(serde_json::Value::as_str));
+            if let Some(message) = message.filter(|message| !message.trim().is_empty()) {
+                return message.chars().take(480).collect();
+            }
+            return tr("The provider returned an unreadable response").into();
+        }
+    }
+    error.chars().take(480).collect()
+}
+
+/// Try the configured no-key gateway first, then a public OpenAI-compatible
+/// endpoint when that exact default gateway is unavailable.
+fn free_assistant_answer(endpoint: &str, model: &str, messages: &[(String, String)]) -> Result<String, String> {
+    let endpoint = endpoint.trim_end_matches('/');
+    let mut candidates = vec![(format!("{endpoint}/chat/completions"), model.to_string())];
+    if endpoint == "https://api.kilo.ai/api/gateway/v1" {
+        candidates.push(("https://text.pollinations.ai/openai".into(), "openai".into()));
+    }
+    let mut last_error = tr("The provider returned an unreadable response").to_string();
+    for (url, model) in candidates {
+        let body = smooth_core::assistant::openai_messages_body(&model, messages).map_err(|e| e.to_string())?;
+        let headers = [("Content-Type", "application/json")];
+        match smooth_platform::web::post(&url, &headers, body.as_bytes()) {
+            Ok(bytes) => {
+                let response = String::from_utf8_lossy(&bytes);
+                if let Some(answer) = smooth_core::assistant::parse_response(smooth_core::assistant::Provider::LumidediveFree, &response).filter(|answer| !answer.trim().is_empty()) {
+                    return Ok(answer);
+                }
+                last_error = tr("The provider returned an unreadable response").into();
+            }
+            Err(error) => last_error = assistant_error(error),
+        }
+    }
+    Err(last_error)
+}
+
 #[cfg(test)]
 fn run_terminal(cwd: &str, command: &str) -> (String, String) {
     use std::os::windows::process::CommandExt;
@@ -251,6 +299,9 @@ impl App {
                 } else {
                     None
                 };
+                if provider == smooth_core::assistant::Provider::LumidediveFree && image_url.is_none() {
+                    return free_assistant_answer(endpoint, &cfg.model, &messages);
+                }
                 let (url, headers, body) = if provider == smooth_core::assistant::Provider::Anthropic {
                     let mut headers = vec![("Content-Type", "application/json".to_string()), ("anthropic-version", "2023-06-01".to_string())];
                     if !key.is_empty() {
@@ -276,7 +327,7 @@ impl App {
                             }
                         }
                     })
-                    .map_err(|e| e.to_string())?;
+                    .map_err(assistant_error)?;
                     for payload in decoder.finish() {
                         if let Some(delta) = smooth_core::assistant::openai_delta(&payload) {
                             answer.push_str(&delta);
@@ -289,7 +340,7 @@ impl App {
                     return Ok(answer);
                 };
                 let refs: Vec<(&str, &str)> = headers.iter().map(|(name, value)| (*name, value.as_str())).collect();
-                let answer = smooth_platform::web::post(&url, &refs, body.as_bytes()).map_err(|e| e.to_string())?;
+                let answer = smooth_platform::web::post(&url, &refs, body.as_bytes()).map_err(assistant_error)?;
                 let answer = String::from_utf8(answer).map_err(|e| e.to_string())?;
                 smooth_core::assistant::parse_response(provider, &answer).filter(|reply| !reply.trim().is_empty()).ok_or_else(|| tr("The provider returned an unreadable response").to_string())
             })();
@@ -333,8 +384,11 @@ impl App {
                     }
                     (format!("{endpoint}/chat/completions"), headers, smooth_core::assistant::openai_body(&cfg.model, "Reply with OK.").map_err(|e| e.to_string())?)
                 };
+                if provider == smooth_core::assistant::Provider::LumidediveFree {
+                    return free_assistant_answer(&endpoint, &cfg.model, &[("user".into(), "Reply with OK.".into())]).map(|_| ());
+                }
                 let refs: Vec<(&str, &str)> = headers.iter().map(|(name, value)| (*name, value.as_str())).collect();
-                let answer = smooth_platform::web::post(&url, &refs, body.as_bytes()).map_err(|e| e.to_string())?;
+                let answer = smooth_platform::web::post(&url, &refs, body.as_bytes()).map_err(assistant_error)?;
                 let answer = String::from_utf8(answer).map_err(|e| format!("Invalid UTF-8 response: {e}"))?;
                 smooth_core::assistant::parse_response(provider, &answer)
                     .filter(|text| !text.trim().is_empty())
@@ -1475,8 +1529,20 @@ impl App {
 
 #[cfg(test)]
 mod terminal_tests {
-    use super::{run_terminal, run_terminal_stream};
+    use super::{assistant_error, run_terminal, run_terminal_stream};
     use crate::state::TerminalShell;
+
+    #[test]
+    fn assistant_errors_do_not_show_html_documents() {
+        let message = assistant_error("HTTP 404: <!DOCTYPE html><html><head>private page</head></html>");
+        assert!(!message.to_ascii_lowercase().contains("<html"));
+        assert!(!message.to_ascii_lowercase().contains("private page"));
+    }
+
+    #[test]
+    fn assistant_errors_extract_provider_json_messages() {
+        assert_eq!(assistant_error(r#"HTTP 503: {"error":"Service Unavailable","message":"Try again later"}"#), "Try again later");
+    }
 
     #[test]
     fn embedded_terminal_runs_a_command_and_keeps_its_directory() {
