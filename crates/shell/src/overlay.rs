@@ -98,7 +98,6 @@ pub fn place_of(st: &State, sh: &Shared, ctx: Ctx, p: &Panel, apps: Option<Rect>
     match &p.what {
         What::Settings(_) => layout::aside(ctx, s, st.settings_at).0,
         What::Dynamic => rect((ctx.w - s.0) / 2.0, 0.0, s.0, s.1),
-        What::AssistantIsland => rect((ctx.w - s.0) / 2.0, 0.0, s.0, s.1),
         What::Assistant => rect(0.0, 0.0, ctx.w, ctx.h),
         What::Switcher if st.cfg.switcher.place == SwitcherAt::Bar => {
             let (edge, screen) = (st.cfg.bar.edge, (ctx.w, ctx.h));

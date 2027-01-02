@@ -60,8 +60,6 @@ pub enum What {
     Settings(Page),
     /// The compact, expanded Dynamic Island controls.
     Dynamic,
-    /// Lumidedive's separate compact status island, opened by Alt+A.
-    AssistantIsland,
     Assistant,
     Terminal,
     Welcome(u8),

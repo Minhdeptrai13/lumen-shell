@@ -5,40 +5,6 @@ use smooth_core::color::rgb;
 use smooth_core::i18n::tr;
 use smooth_core::rect;
 
-const ISLAND_W: f32 = 390.0;
-const ISLAND_H: f32 = 72.0;
-
-pub fn island_size(ctx: Ctx) -> (f32, f32) {
-    (ISLAND_W.min(ctx.w - 24.0), ISLAND_H.min(ctx.h - 24.0))
-}
-
-/// The small AI-only status pill shown by Alt+A; the regular Dynamic Island
-/// remains its own, separate panel.
-pub fn island_draw(ui: &mut Ui) {
-    island_in(ui, ui.p.area());
-}
-
-fn island_in(ui: &mut Ui, a: smooth_core::Rect) {
-    let (st, c) = (ui.st, ui.c);
-    let active = st.assistant_busy;
-    let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f32());
-    ui.card(a);
-    let copy_x = a.x + 16.0;
-    ui.text("Lumidedive", rect(copy_x, a.y + 13.0, a.w - (copy_x - a.x) - 112.0, 20.0), 13.0, 650, c.text);
-    let status = if active { tr("Thinking") } else { st.assistant_reply.as_deref().filter(|reply| !reply.trim().is_empty()).unwrap_or(tr("Ready")) };
-    ui.text(status, rect(copy_x, a.y + 36.0, a.w - (copy_x - a.x) - 112.0, 19.0), 10.5, 400, c.dim);
-
-    // A Siri-like flowing voice waveform, not nested circles.
-    let wave_x = a.right() - 100.0;
-    let wave_y = a.cy();
-    for i in 0..15 {
-        let phase = i as f32 * 0.47 - t * if active { 6.0 } else { 0.45 };
-        let height = if active { 7.0 + (phase.sin() * 0.5 + 0.5) * 25.0 } else { 6.0 + (phase.sin() * 0.5 + 0.5) * 8.0 };
-        ui.p.fill(rect(wave_x + i as f32 * 5.0, wave_y - height * 0.5, 2.5, height), 1.25, c.accent.alpha(if active { 0.86 } else { 0.58 }));
-    }
-    ui.p.icon(g::MIC, rect(a.right() - 22.0, a.cy() - 10.0, 18.0, 20.0), 10.0, c.dim);
-}
-
 pub fn size(_: &State, ctx: Ctx) -> (f32, f32) {
     (ctx.w, ctx.h)
 }
@@ -54,12 +20,7 @@ pub fn bubble(st: &State, area: (f32, f32)) -> smooth_core::Rect {
     };
     let w = 400.0_f32.min(area.0 - 24.0);
     let x = (st.assistant_at.0 - w / 2.0).clamp(12.0, (area.0 - w - 12.0).max(12.0));
-    let mut y = (st.assistant_at.1 - h / 2.0).clamp(12.0, (area.1 - h - 12.0).max(12.0));
-    let island_x = (area.0 - ISLAND_W) / 2.0;
-    let overlaps_island = x < island_x + ISLAND_W && x + w > island_x && y < ISLAND_H;
-    if overlaps_island {
-        y = (ISLAND_H + 12.0).min((area.1 - h - 12.0).max(12.0));
-    }
+    let y = (st.assistant_at.1 - h / 2.0).clamp(12.0, (area.1 - h - 12.0).max(12.0));
     rect(x, y, w, h)
 }
 
@@ -94,9 +55,6 @@ pub fn draw(ui: &mut Ui) {
     // Soft, translucent color washes fade inward from the display edges.
     siri_wash(ui, area, ui.st.assistant_busy);
 
-    // Keep the compact Alt+A pill visible while the chat is open.
-    island_in(ui, rect((area.w - ISLAND_W) / 2.0, 0.0, ISLAND_W, ISLAND_H));
-
     let bubble = bubble(ui.st, (area.w, area.h));
     ui.card(bubble);
     let a = bubble.inset(12.0, 10.0);
@@ -128,13 +86,5 @@ mod tests {
         st.assistant_at = (0.0, 0.0);
         let r = bubble(&st, (1920.0, 1080.0));
         assert_eq!((r.x, r.y), (12.0, 12.0));
-    }
-
-    #[test]
-    fn opening_chat_near_the_top_leaves_room_for_the_assistant_island() {
-        let mut st = State::new(Default::default(), smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None });
-        st.assistant_at = (960.0, 36.0);
-        let r = bubble(&st, (1920.0, 1080.0));
-        assert!(r.y >= ISLAND_H + 12.0, "{r:?}");
     }
 }

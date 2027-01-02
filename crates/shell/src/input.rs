@@ -1825,12 +1825,11 @@ impl App {
                 }
             }
             Key::Search => toggle(self, What::Start, false),
-            // Alt+A opens the Dynamic Island's assistant status, never the chat input.
-            // The chat is deliberately reserved for the global double-click gesture.
+            // Alt+A opens the Dynamic Island; double-click then invokes the chat.
             Key::Assistant => {
-                let closing = self.panel() == Some(&What::AssistantIsland);
+                let closing = self.panel() == Some(&What::Dynamic);
                 self.st.assistant_armed = !closing;
-                toggle(self, What::AssistantIsland, false);
+                toggle(self, What::Dynamic, false);
             }
             Key::Desktop => {
                 self.st.assistant_armed = false;
